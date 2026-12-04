@@ -1,0 +1,112 @@
+---
+title: "Product Design & Capital Modeling: Interplanetary Mining Risk"
+subtitle: "Society of Actuaries (SOA) 2026 Student Research Case Study — Lunar Liability Consulting"
+description: "Designing a four-line commercial insurance portfolio (Cargo, Equipment Failure, Workers' Compensation, and Business Interruption) using Negative Binomial–Lognormal frequency–severity GLMs and 30,000-iteration Monte Carlo VaR/TVaR capital modeling."
+author: "McKenna Thomas, Andrew Greene, Andrew Tinney, Brock Ellis & Philip Rosenquist"
+date: "2026-12-03"
+categories: [Risk Analysis]
+image: cover.png
+---
+
+[Download Full Actuarial RFP Report (.docx)](<SOA CASE STUDY 2026.docx>){.btn .btn-primary}
+
+## Executive Summary
+
+Underwriting emerging industrial frontiers requires translating complex environmental hazards into disciplined, capital-sustainable insurance products[cite: 2]. Prepared on behalf of **Galaxy General Insurance Company** in response to **Cosmic Quarry Mining Corporation's** Request for Proposal (RFP), this actuarial study designs and prices a four-line commercial insurance portfolio covering interplanetary mining operations across three distinct operating environments: the **Helionis Cluster**, **Bayesia System**, and **Oryn Delta**[cite: 2].
+
+Using historical claims experience trended to 2174 dollars, our team calibrated **Negative Binomial frequency** and **Lognormal severity** generalized linear models (GLMs) across four hazard lines—**Cargo Transport, Equipment Failure, Workers' Compensation, and Business Interruption**[cite: 2]. Aggregate loss distributions generated via **30,000-iteration Monte Carlo simulations** demonstrate that Cargo and Business Interruption drive the overwhelming majority of portfolio tail risk, requiring system-specific deductibles, parametric triggers, coinsurance provisions, and catastrophe sublimits to protect insurer solvency at the **99% Tail Value-at-Risk (TVaR)** capital standard[cite: 2].
+
+---
+
+## Portfolio Architecture & Parametric Product Design
+
+Each coverage line was engineered with structural retentions, sublimits, and system-specific parametric triggers tailored to the physical hazards of each solar system—dense asteroid debris in **Helionis**, binary-star electromagnetic radiation surges in **Bayesia**, and extreme transit distances with low-visibility navigation in **Oryn Delta**[cite: 2]:
+
+### 1. Cargo Transport Coverage
+* **Per-Occurrence Deductible (\$50B):** Filters high-frequency attritional transit losses and reduces administrative claims friction[cite: 2].
+* **Debris Catastrophe Sublimit (\$2T per event):** Caps extreme loss aggregation from large-scale asteroid fragmentation events[cite: 2].
+* **System-Specific Endorsements:** Incorporates a **10% coinsurance requirement** in Helionis to align loss-prevention incentives, a **48-hour waiting period** for solar radiation surges in Bayesia, and a **72-hour waiting period with a \$500B sublimit** for extended transit routes in Oryn Delta[cite: 2].
+
+### 2. Equipment Failure Coverage
+* **Preventative Risk Controls:** Pairs a **\$15M compliance credit** per system for verified quarterly AI-diagnostic maintenance with a mandatory **\$5M fusion-powered health sensor requirement** absorbed by the insured[cite: 2].
+* **Propulsion Sublimits:** Caps nuclear drive and propulsion system payouts at **\$2B** in Helionis and Oryn Delta, and **\$1B** in Bayesia[cite: 2].
+* **System-Specific Triggers:** Enforces a **\$50M per-occurrence impact deductible** in Helionis, a **parametric radiation flux trigger (>500 units)** during binary star alignments in Bayesia, and **100% active mobile relay drone deployment** in Oryn Delta[cite: 2].
+
+### 3. Workers' Compensation & Occupational Safety
+* **Retention & Severity Caps:** Applies a **\$500 per-claim base retention** alongside a **\$50,000 individual occupational sublimit** and a **\$15M territorial aggregate catastrophe cap** for Helionis cluster operations[cite: 2].
+* **Behavioral & Psychological Rating Factors:** Applies a **0.88 safety credit factor** for verified protective gear compliance and a **1.15 surcharge factor** when the deployment psych-stress index exceeds **7.5** to fund long-term mental health reserves[cite: 2].
+
+### 4. Business Interruption Coverage (Three-Tier Protection)
+Offered across three structured tiers—**Standard (Tier 1)**, **Mid-Tier (Tier 2)**, and **Premium (Tier 3)**—balancing retention thresholds, waiting periods, and catastrophe limits against operational resilience[cite: 2]:
+
+| Policy Feature | Standard (Tier 1) | Mid-Tier (Tier 2) | Premium (Tier 3) |
+| :--- | :--- | :--- | :--- |
+| **Minimum Claim Threshold (Retention)** | \$2.89M | \$1.58M | \$0.78M |
+| **Waiting (Elimination) Period** | 72 Hours | 48 Hours | 24 Hours |
+| **Sublimit — Helionis Cluster** | \$9.0B | \$18.0B | \$45.0B |
+| **Sublimit — Bayesia System** | \$9.6B | \$19.2B | \$48.0B |
+| **Sublimit — Oryn Delta** | \$10.3B | \$20.6B | \$51.5B |
+| **Compliance Credit Bonus** | 5% Discount | 10% Discount | 15% Discount |
+
+---
+
+## Actuarial Pricing & Monte Carlo Capital Modeling
+
+### Frequency–Severity & Simulation Methodology
+
+1. **Trend Adjustment:** Historical experience losses were trended forward to 2174-dollar values using a midpoint exposure approach: $\text{Trended Loss} = \text{Base Loss} \times (1 + I)^T$[cite: 2].
+2. **Frequency & Severity Calibration:** Claim counts were modeled via **Negative Binomial regression** (`MASS::glm.nb`) with log-exposure offsets to capture overdispersion, while claim severities were fitted using **Lognormal models** to reflect heavy-tailed loss distributions[cite: 2].
+3. **System Risk Multipliers:** Environmental covariate profiles (debris density, solar radiation, transit distance, production load, and safety compliance) were evaluated against baseline medians to derive system-specific frequency and severity multipliers[cite: 2].
+4. **Aggregate Loss & Premium Formula:** Using **30,000 Monte Carlo iterations**, annual aggregate losses were simulated to compute Expected Loss ($E[L]$), 99% Value-at-Risk ($\text{VaR}_{99\%}$), and 99% Tail Value-at-Risk ($\text{TVaR}_{99\%}$)[cite: 2]. Technical premiums incorporate a **6% cost-of-capital risk margin** ($\alpha = 0.06$) on tail risk capital ($\text{TVaR}_{99\%} - E[L]$) and a **12% underwriting expense load**[cite: 2]:
+
+$$\text{Premium} = \frac{E[L] + 0.06 \times (\text{TVaR}_{99\%} - E[L])}{1 - 0.12}$$
+
+### Simulated Loss Metrics & Final Annual Premiums (2174 Dollars)
+
+| Hazard Line | Solar System | Expected Loss ($E[L]$) | 99% VaR | 99% TVaR | Final Annual Premium |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Cargo Transport** | Helionis | \$572.05B | \$6,880.00B | \$9,590.00B | **\$106.29B** |
+| **Cargo Transport** | Bayesia | \$521.33B | \$6,400.00B | \$8,850.00B | **\$97.49B** |
+| **Cargo Transport** | Oryn Delta | \$540.99B | \$6,540.00B | \$9,610.00B | **\$103.64B** |
+| **Business Interruption** | Helionis | \$41.30B | \$633.59B | \$902.00B | **\$8.88B** |
+| **Business Interruption** | Bayesia | \$43.89B | \$672.56B | \$960.00B | **\$9.44B** |
+| **Business Interruption** | Oryn Delta | \$47.19B | \$726.60B | \$1,030.00B | **\$10.14B** |
+| **Equipment Failure** | Helionis | \$0.94B | \$5.43B | \$6.76B | **\$0.123B** |
+| **Equipment Failure** | Bayesia | \$0.71B | \$3.87B | \$4.81B | **\$0.092B** |
+| **Equipment Failure** | Oryn Delta | \$0.79B | \$4.45B | \$5.51B | **\$0.103B** |
+| **Workers' Compensation** | Helionis | \$0.01B | \$0.02B | \$0.02B | **\$0.101B** |
+| **Workers' Compensation** | Bayesia | \$0.01B | \$0.02B | \$0.02B | **\$0.096B** |
+| **Workers' Compensation** | Oryn Delta | \$0.01B | \$0.02B | \$0.02B | **\$0.096B** |
+
+---
+
+## Representative R Simulation Architecture
+
+The excerpt below illustrates the core Negative Binomial–Lognormal Monte Carlo engine developed in R to quantify system-level tail risk (`VaR_99` and `TVaR_99`) across 30,000 simulated policy years[cite: 2]:
+
+```r
+# Negative Binomial Frequency + Lognormal Severity Monte Carlo Engine
+simulate_system <- function(E_period, f_mult, s_mult, mu_base, sigma, n_sims = 30000, seed = 42) {
+  set.seed(seed)
+  mu_period_adj <- as.numeric(lambda_hat_nb) * f_mult * E_period
+  agg <- numeric(n_sims)
+
+  for (i in seq_len(n_sims)) {
+    N <- rnbinom(1, size = theta_nb, mu = mu_period_adj)
+    agg[i] <- if (N == 0) 0 else sum(rlnorm(N, meanlog = mu_base + log(s_mult), sdlog = sigma))
+  }
+
+  VaR_99  <- as.numeric(quantile(agg, 0.99, names = FALSE))
+  TVaR_99 <- mean(agg[agg >= VaR_99])
+
+  c(Expected_Loss = mean(agg), VaR_99 = VaR_99, TVaR_99 = TVaR_99)
+}
+```
+
+---
+
+## Risk Assessment & Strategic Recommendations
+
+* **Primary Portfolio Capital Drivers:** Cargo transport and business interruption account for over 99% of aggregate tail risk, driven by severe debris-fragmentation events in Helionis and extended transit disruptions in Oryn Delta[cite: 2].
+* **Correlated Tail Stress Testing:** While environmental hazards occur independently under routine operations, compound events (such as major asteroid fragmentation triggering simultaneous cargo losses, propulsion damage, and production shutdowns) were stress-tested using **99% TVaR** rather than VaR alone to ensure adequate economic capital buffers[cite: 2].
+* **Active Risk Mitigation Incentives:** Embedding compliance credits (up to 15% on Business Interruption, \$15M on Equipment Diagnostics, and a 0.88 safety factor on Workers' Compensation) transforms insurance from passive risk transfer into an active loss-prevention partnership[cite: 2].

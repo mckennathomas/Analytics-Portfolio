@@ -1,0 +1,31 @@
+---
+title: "Senior Capstone: Predictive Classification with Logistic Regression"
+subtitle: "In-Progress Research Project — Methodology, Data Pipeline & Expected Deliverables"
+description: "Senior capstone project applying binary/multinomial logistic regression, feature selection, and ROC-AUC threshold optimization to model event probabilities. Full results forthcoming."
+author: "McKenna Thomas"
+date: "2026-12-03"
+categories: [Regression]
+---
+
+::: {.callout-note appearance="simple" icon="false"}
+**Project Status: In Progress (Senior Capstone)**  
+Data engineering and exploratory modeling are currently underway. Full R code, model diagnostics, confusion matrices, and final findings will be published upon project completion.
+:::
+
+## Project Overview
+
+This senior capstone investigates how key behavioral, operational, and demographic predictors influence binary classification outcomes using **multiple logistic regression**. Rather than predicting a continuous dollar value, the model estimates calibrated event probabilities via the logit link function:
+
+$$\log\left(\frac{P(Y = 1 \mid \mathbf{X})}{1 - P(Y = 1 \mid \mathbf{X})}\right) = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \dots + \beta_p X_p$$
+
+## Planned Analytical Workflow
+
+* **Data Engineering & Preprocessing:** Cleaning raw records, addressing class imbalance, encoding categorical predictors, and partitioning data into stratified training and validation splits.
+* **Model Specification & Feature Selection:** Fitting baseline and regularized logistic regression specifications, evaluating multicollinearity (VIF), and interpreting odds ratios ($e^{\beta_j}$).
+* **Classification Performance & Calibration:** Assessing out-of-sample discrimination using ROC curves, AUC, precision-recall trade-offs, and optimal probability threshold selection.
+
+## Upcoming Deliverables
+
+* Reproducible R modeling pipeline (`tidyverse`, `broom`, `pROC`, `car`)
+* Odds-ratio summary tables with 95% confidence intervals
+* Validation confusion matrix and probability calibration plots

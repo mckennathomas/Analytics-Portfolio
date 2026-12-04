@@ -1,0 +1,144 @@
+---
+title: "w07_task2"
+format: html
+---
+
+```{r}
+
+pacman::p_load(tidyverse, readxl, ggrepel, directlabels, readr, rio, knitr, pander, downloader, dplyr, plotly, ggplot2, ggthemes, haven, ggdist, janitor, riem)
+
+
+```
+
+```{r}
+
+sales_raw <- readr::read_csv("https://byuistats.github.io/M335/data/sales.csv")
+
+sales <- sales_raw %>%
+  rename(
+    company = Name,
+    type = Type,
+    time = Time,
+    amount = Amount
+  ) %>%
+  mutate(
+    time_mt = with_tz(time, "America/Denver")
+  ) %>% 
+  filter(!is.na(amount), amount >= 0)
+
+```
+
+```{r}
+
+sales_daily <- sales %>%
+  mutate(day = as_date(time_mt)) %>%
+  group_by(company, day) %>%
+  summarise(
+    gross_revenue = sum(amount),
+    transactions = n(),
+    .groups = "drop"
+  ) %>% filter(!is.na(gross_revenue)) %>% filter(company != "Missing")
+
+
+sales_weekly <- sales %>%
+  mutate(week = floor_date(time_mt, "week")) %>%
+  group_by(company, week) %>%
+  summarise(
+    gross_revenue = sum(amount),
+    transactions = n(),
+    .groups = "drop"
+  ) %>% filter(!is.na(gross_revenue)) %>% filter(company != "Missing")
+
+
+sales_monthly <- sales %>%
+  mutate(month = floor_date(time_mt, "month")) %>%
+  group_by(company, month) %>%
+  summarise(
+    gross_revenue = sum(amount),
+    transactions = n(),
+    .groups = "drop"
+  ) %>% filter(!is.na(gross_revenue)) %>% filter(company != "Missing")
+
+
+```
+
+
+```{r}
+
+ggplot(sales_weekly, aes(week, gross_revenue)) +
+  geom_line(na.rm = TRUE) +
+  facet_wrap(~ company, scales = "free_y") +
+  labs(
+    title = "Weekly Gross Revenue by Company",
+    x = "Week",
+    y = "Gross Revenue"
+  )
+
+ggplot(sales_monthly, aes(month, gross_revenue)) +
+  geom_col() +
+  facet_wrap(~ company, scales = "free_y") +
+  labs(
+    title = "Monthly Gross Revenue by Company",
+    x = "Month",
+    y = "Gross Revenue"
+  )
+
+```
+
+```{r}
+
+ggplot(sales_weekly, aes(week, transactions)) +
+  geom_line() +
+  facet_wrap(~ company, scales = "free_y") +
+  labs(
+    title = "Weekly Customer Traffic by Company",
+    x = "Week",
+    y = "Transactions"
+  )
+
+```
+
+```{r}
+
+hours_summary <- sales %>%
+  mutate(hour = hour(time_mt)) %>%
+  group_by(company, hour) %>%
+  summarise(transactions = n(), .groups = "drop") %>% filter(company != "Missing")
+
+ggplot(hours_summary, aes(hour, transactions)) +
+  geom_col() +
+  facet_wrap(~ company, scales = "free_y") +
+  labs(
+    title = "Transactions by Hour of Day",
+    x = "Hour of Day (Mountain Time)",
+    y = "Transactions"
+  )
+
+```
+
+```{r}
+
+company_summary <- sales %>%
+  group_by(company) %>%
+  summarise(
+    total_revenue = sum(amount),
+    total_transactions = n(),
+    avg_ticket = mean(amount),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_revenue))
+
+company_summary
+
+
+```
+
+Over the three-month summer period, HotDiggity demonstrated the strongest overall performance. It generated the highest total revenue ($22,596) and recorded the largest number of transactions (5,817). While LeBelle produced high total revenue with far fewer transactions—suggesting a higher average ticket size—HotDiggity’s sustained weekly sales and customer volume indicate the most stable performance among the companies.
+
+
+
+
+
+
+
+

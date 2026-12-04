@@ -1,0 +1,165 @@
+---
+title: "Understanding U.S. Leisure & Hospitality Employment Trends"
+subtitle: "Separating Long-Term Growth, Seasonal Hiring, and Short-Term Economic Momentum"
+author: "McKenna Thomas"
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-summary: "Show R Code"
+    theme: cosmo
+  pdf:
+    toc: true
+execute:
+  warning: false
+  message: false
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r}
+
+library(patchwork)
+library(pander)
+library(tidyverse)
+library(ggplot2)
+library(fable)
+library(fpp3) # data come from this package btw
+
+# filtering to recent years (2000 - 2019) 
+hospitality_ts <- us_employment |>
+  filter(Title == "Leisure and Hospitality", year(Month) >= 2000) |>
+  select(Month, Employed)
+
+```
+
+## Data Selection & Context
+
+For this project, I chose monthly U.S. employment figures (measured in thousands of jobs) for the Leisure and Hospitality sector from January 2000 to September 2019 using the us_employment dataset.
+
+Hotels, restaurants, and tourism businesses deal with massive seasonal swings every year. Understanding what counts as "normal" seasonal hiring versus an actual economic slowdown helps managers make smarter staffing and budgeting decisions.
+
+Looking at the raw timeline below, employment climbs from around 11.5 million jobs in 2000 to over 16.5 million in 2019. You can clearly see the dip during the 2008–2009 financial crisis, along with sharp, repeating peaks every summer.
+
+```{r}
+
+hospitality_ts |>
+  autoplot(Employed, color = "#1f4e78", linewidth = 0.8) +
+  labs(
+    title = "U.S. Leisure & Hospitality Employment (2000–2019)",
+    subtitle = "Steady upward growth mixed with strong summer hiring peaks",
+    x = "Month",
+    y = "Employees (Thousands)"
+  ) +
+  theme_minimal()
+
+```
+
+## Decomposiion & Smoothing
+
+To get down to the random, unpredictable part of the data, we first need to strip out the long-term trend and the repeating seasonal cycle. I used an Additive Holt-Winters model. An additive approach makes the most sense here because the size of the summer hiring jump stays fairly consistent in total headcount over time rather than growing proportionally with the overall workforce.
+
+```{r}
+
+hw_fit <- hospitality_ts |>
+  fabletools::model(
+    HW = ETS(Employed ~ error("A") + trend("A") + season("A"))
+  )
+
+hw_fit |>
+  tidy() |>
+  filter(term %in% c("alpha", "beta", "gamma")) |>
+  select(Parameter = term, Estimate = estimate) |>
+  pander(digits = 4, caption = "Estimated Holt-Winters Smoothing Parameters")
+
+hw_fit |>
+  components() |>
+  autoplot() +
+  labs(
+    title = "Holt-Winters Decomposition of Leisure & Hospitality Employment",
+    subtitle = "Breaking the data into Level, Trend, Seasonality, and Random Remainder"
+  ) +
+  theme_minimal()
+
+```
+
+Explaining the Parameters:
+
+- Level (0.9999): Because total payroll doesn't reset every month—almost everyone employed last month is still employed this month—the baseline level tracks the seasonally adjusted series almost one-for-one. Having $\alpha$ right near 1 allows the model to react immediately when real turning points happen, such as the sharp drop in 2008.
+
+- Trend Slope (0.0942): A relatively low weight on the slope means the underlying hiring pace updates gradually across multi-year economic cycles rather than jumping around over single-month noise. You can see this clearly in the slope panel, which smoothly captures the 2008 downturn and the steady post-2010 expansion.
+
+- Seasonality (0.0001): Because summer vacation hiring and winter slowdowns happen at the exact same time every calendar year, $\gamma$ stays essentially at zero. This keeps the seasonal benchmark completely consistent across the entire 20-year window instead of letting one unusual weather month distort next year's forecast.
+
+## Looking for Patterns in the Remainder
+
+After removing the trend and seasonal cycles, we are left with the remainder—the unexpected monthly surprises in hiring. If those surprises are completely random ("white noise"), one month's surprise shouldn't tell us anything about the next month. To check for leftover patterns, we can look at the correlogram (ACF) and partial correlogram (PACF).
+
+```{r}
+
+remainder_ts <- hw_fit |>
+  components() |>
+  select(Month, remainder) |>
+  filter(!is.na(remainder))
+
+p1 <- remainder_ts |>
+  ACF(remainder, lag_max = 24) |>
+  autoplot() +
+  labs(title = "Correlogram (ACF) of Remainder", x = "Lag (Months)", y = "Correlation") +
+  theme_minimal()
+
+p2 <- remainder_ts |>
+  PACF(remainder, lag_max = 24) |>
+  autoplot() +
+  labs(title = "Partial Correlogram (PACF) of Remainder", x = "Lag (Months)", y = "Partial Correlation") +
+  theme_minimal()
+
+p1 + p2
+
+```
+
+Looking at lags 1 and 2 on both charts, the bars stay comfortably inside the blue dashed significance bounds. Because $\alpha = 0.9999$ already absorbed immediate month-to-month shifts, an unexpected hiring surprise in one month does not carry over into the very next month—behaving much like white noise in the short run.
+
+The biggest standout on both the ACF and PACF is the tall spike at lag 12 (along with a smaller bump at lag 24). Because our additive model held the seasonal wave completely rigid while total employment grew by over 40%, the summer hiring surge widened slightly in later years, leaving a mild year-over-year seasonal echo in the remainder.
+
+## Modeling the Random Component
+
+To test whether the remainder is best treated as simple White Noise, a short-term $AR(1)$ process, or a seasonal-lag $AR(12)$ process, we can compare them using $\text{AIC}_c$ (where lower values mean a better fit).
+
+```{r}
+
+ar_fits <- remainder_ts |>
+  fabletools::model(
+    `White Noise` = ARIMA(remainder ~ 1 + pdq(0, 0, 0) + PDQ(0, 0, 0)),
+    `AR(1)` = ARIMA(remainder ~ 1 + pdq(1, 0, 0) + PDQ(0, 0, 0)),
+    `Seasonal AR(1) [Lag 12]` = ARIMA(remainder ~ 1 + pdq(0, 0, 0) + PDQ(1, 0, 0))
+  )
+
+ar_fits |>
+  glance() |>
+  select(Model = .model, AICc, BIC, Sigma2 = sigma2) |>
+  pander(digits = 2, caption = "Comparing Stochastic Models on the Remainder")
+
+ar_fits |>
+  select(`AR(1)`, `Seasonal AR(1) [Lag 12]`) |>
+  tidy() |>
+  select(Model = .model, Term = term, Estimate = estimate, `Std. Error` = std.error, `p-value` = p.value) |>
+  pander(digits = 4, caption = "Estimated Model Coefficients")
+
+```
+
+## What the Model Results Tell Us
+
+Comparing the three stochastic models backs up the exact patterns we saw in the ACF and PACF charts. When we test an $AR(1)$ model against simple white noise, the one-month lag coefficient ($\phi_1 = 0.0771$) is small and statistically insignificant ($p = 0.2433$), and the $\text{AIC}_c$ actually ticks slightly worse from **2453** to **2454**. In practical terms, once the Holt-Winters level updates each month, an unexpected hiring surprise in one month does not carry over into the very next month—meaning short-term surprises behave like random white noise.
+
+On the other hand, adding a 12-month seasonal lag makes a dramatic difference. The Seasonal $AR(1)$ model drops the $\text{AIC}_c$ by 55 points—from **2453** down to **2398**—and lowers the residual variance ($\sigma^2$) from **1811** to **1405**. The lag-12 coefficient is highly significant and shows that roughly half of a given month's residual surprise echoes in that same calendar month a year later. This happens because our additive decomposition held the seasonal wave at a fixed headcount while the overall hospitality workforce grew by over 40%, leaving a mild annual echo in the remainder.
+
+## Takeaways
+
+For managers and decision-makers, these results point to two straightforward takeaways. First, leadership shouldn't overreact to single-month hiring blips, since non-seasonal surprises are essentially random noise that won't automatically repeat next month. Second, because summer hiring surges expand alongside the overall workforce, planning seasonal staffing as a percentage of current headcount—rather than adding the same fixed number of workers every year—will give managers much more accurate staffing targets.
+
+
+
+
+
+

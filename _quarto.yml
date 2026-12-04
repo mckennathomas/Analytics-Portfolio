@@ -1,0 +1,33 @@
+project:
+  type: website
+  output-dir: docs
+
+website:
+  title: "McKenna Thomas | Data Analytics Portfolio"
+  navbar:
+    background: "#0F2537"
+    foreground: "#FFFFFF"
+    left:
+      - href: index.qmd
+        text: Home
+      - href: projects.qmd
+        text: Projects
+      - href: about.qmd
+        text: About
+    right:
+      - text: "Resume"
+        icon: file-earmark-person
+        href: McKennaThomasGradResume.pdf
+        target: _blank
+      - icon: linkedin
+        href: https://linkedin.com/in/mckennathomas7
+
+format:
+  html:
+    theme:
+      - cosmo
+      - custom.scss
+    toc: true
+    toc-location: right
+    smooth-scroll: true
+    code-copy: true

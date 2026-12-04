@@ -1,0 +1,63 @@
+---
+title: "w11_task3"
+format: html
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r}
+
+pacman::p_load(tidyverse, readxl, ggrepel, directlabels, readr, rio, knitr, pander, downloader, dplyr, plotly, ggplot2, ggthemes, haven, ggdist, janitor, priceR, scales, USAboundaries, USAboundariesData, sf, devtools, buildings, geofacet, forcats, leaflet, st, stringr, stringi, purrr)
+
+ scriptures <- rio::import("https://github.com/beandog/lds-scriptures/raw/master/csv/lds-scriptures.csv")
+savior_names <- rio::import("https://byuistats.github.io/M335/data/BoM_SaviorNames.rds")
+
+bom <- scriptures %>%
+  filter(volume_title == "Book of Mormon")
+
+sav_pattern <- savior_names %>%
+  pull(name) %>%
+  str_c(collapse = "|")
+
+get_savior_distances <- function(text_vector, pattern) {
+  combined_text <- text_vector %>%
+    str_c(collapse = " ")
+  
+  split_text <- combined_text %>%
+    str_split(pattern = pattern) %>%
+    unlist()
+  
+  tibble(
+    num_words = stri_count_words(split_text)
+  )
+}
+
+bom_nested <- bom %>%
+  group_by(book_title) %>%
+  nest() %>%
+  mutate(
+    distances = map(data, ~ get_savior_distances(.x$scripture_text, sav_pattern))
+  )
+
+```
+
+```{r}
+
+bom_distances <- bom_nested %>%
+  select(book_title, distances) %>%
+  unnest(distances)
+
+ggplot(bom_distances, aes(x = num_words)) +
+  geom_histogram(binwidth = 25, fill = "steelblue", color = "white") +
+  facet_wrap(~ book_title, scales = "free_y") +
+  coord_cartesian(xlim = c(0, 300)) +
+  theme_minimal() +
+  labs(
+    title = "Distance Between References to the Savior by Book",
+    x = "Number of words between references",
+    y = "Count"
+  )
+```
+
+While the overall shape of the distributions is similar across books, the number of references and the spread of the gaps differ somewhat. Larger books such as Alma, Helaman, and Mosiah contain many more references and therefore show smoother distributions, while shorter books like Jarom and Words of Mormon have fewer observations and more irregular shapes. Overall, the results suggest that references to the Savior appear regularly throughout the Book of Mormon, though the spacing between references varies somewhat from book to book.
+

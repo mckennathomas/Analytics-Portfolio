@@ -1,0 +1,115 @@
+---
+title: "Weather"
+output: 
+  html_document:
+    theme: cerulean
+    code_folding: hide
+---
+
+## Background
+
+When comparing weather throughout the United States, we choose two different cities. The first being in Wendover, Utah and the second being in Marathon, Florida. I grew up in Florida and served in my mission in Utah, so we will use weather data from the 2024 year from both cities. Looking at the data we will use a multiple linear regression model to compare the minimum temperatures on each corresponding day of the year in each city.
+
+```{r, warning=FALSE, message=FALSE, ev}
+library(GSODR) #run: install.packages("GSODR") 
+library(pander)
+load(system.file("extdata", "isd_history.rda", package = "GSODR"))
+```
+
+```{r, eval=FALSE}
+#Run this in your console to see the Country Names you can pick from:
+View(isd_history)
+
+WENDOVER AIRPORT 725810-24193 (year=2024)
+THE FL KEYS MARATHON ARPT 722016-12896 (year=2024)
+
+```
+
+```{r}
+#To see what columns mean, go here: https://cran.r-project.org/web/packages/GSODR/vignettes/GSODR.html#appendices
+
+#Then run a similar code to get your station information for your weather stations.
+
+marathon <- get_GSOD(years = 2024, station = "722016-12896")
+wendover <- get_GSOD(years = 2024, station = "725810-24193")
+
+#Finally, join your two datasets together into one dataset:
+weather <- rbind(marathon, wendover)
+
+```
+
+## Analysis
+
+The following hypothesis will be made for the test:
+
+$$
+  \underbrace{Y_i}_{\text{Maximum Temperature}} = \overbrace{\beta_0 + \beta_1 \underbrace{X_{i1}}_{\text{Minimum Temperature}}}^{\text{Marathon}} + \overbrace{\beta_2 \underbrace{X_{i2}}_{\text{1 if Wendover}} + \beta_3 \underbrace{X_{i1} X_{i2}}_{\text{Interaction}}}^{\text{Wendover Adjustments to Line}} + \epsilon_i
+$$
+
+
+where $\epsilon_i\sim N(0,\sigma^2)$ and $X_{i2} = 0$ when the city is Marathon and $X_{i2} = 1$ when the city is Wendover. 
+
+
+If $\beta_2$ is zero in the combined regression model, then the y-intercepts, which represent the average maximum temperature when the minimum temperature is zero, are the same for Marathon and Wendover. If $\beta_2$ is greater than zero, then Wendover has a higher max temperature when the minimum temperature is zero, and if $\beta_2$ is less than zero, then Wendover has a lower max temperature. These hypotheses will be judged at the $\alpha=0.05$ significance level.
+
+
+$$
+  H_0: \beta_2 = 0 \quad \text{(Equal average when minimum temperature is zero)} \\
+  H_a: \beta_2 \neq 0 \quad \text{(Non-equal average when minimum temperature is zero)}
+$$
+If $\beta_3$ is zero, then the slopes of the two lines are the same. This would imply that the cities change temperature at the same rate. However, if the slopes differ, i.e., $\beta_3 \neq 0$, then one city will change temperatures faster than the other. These hypotheses will be judged at the $\alpha=0.05$ significance level.
+
+$$
+  H_0: \beta_3 = 0 \quad \text{(Equal rates of change in temperature )} \\
+  H_a: \beta_3 \neq 0 \quad \text{(Non-equal rates of change in temperature)}
+$$
+```{r}
+
+weather$NAME <- factor(weather$NAME)
+
+weather.lm <- lm(MAX ~ MIN + NAME + MIN:NAME, data=weather)
+
+plot(MAX ~ MIN, data = weather, col=c("skyblue", "orange"), pch=21, xlab = "Minimum Temperature (F)", ylab = "Maximum Temperature (F)", main = "Maximum vs. Minimum Daily Temperatures: Marathon and Wendover", sub= "Data Collected from the 2024 Year")
+legend("topleft", legend=c("Marathon", "Wendover"), col= c("skyblue", "orange"), pch= c(1,19), lwd=2, cex=0.6)
+
+abline(a = weather.lm$coefficients[1],
+       b = weather.lm$coefficients[2],
+       col = "skyblue", lwd=3)   
+
+abline(a = weather.lm$coefficients[1] + weather.lm$coefficients[3],
+       b = weather.lm$coefficients[2] + weather.lm$coefficients[4],
+       col = "orange", lwd=3)    
+```
+
+
+Above is the scatterplot and fitted regression lines of both Marathon, FL and Wendover, Utah in the year 2024. The lines show that both cities have a positive relationship between minimum temperature and the maximum temperature. However, the two lines are clearly different in both intercept and slope, indicating that the temperatire patterns between Marathon and Wendover are not the same. Let's confirm our visual findings by taking a look at our linear regression test results:
+
+
+```{r}
+
+pander(summary(weather.lm))
+
+```
+
+Looking at the table above we can see that MIN is a highly significant predictor of MAX, given our p-value of p < 2e-16, and for Marathon the estimated slope is 0.77, meaning that on average, a one degree increase in minimum temperature is associated with about a 0.77 degree increase in maximum temperature. Furthermore, The coefficient for Wendover, p = 0.0178, shows that Wendover begins, on average, about 3 degrees warmer than Marathon when MIN = 0. This reflects a significant intercept difference between the two cities. The interaction between Marathon and Wendover is also highly significant with a value of p < 2e-16, indicating that the slope for Wendover differs from Marathon. Adding this interaction coefficient to the base slope shows that Wendover’s slope is approximately 0.77 + 0.47 = 1.24, meaning Wendover’s maximum temperatures increase more sharply as minimum temperatures rise.
+
+## Diagnostic Plots
+
+The Residuals vs. Fitted plot shows no strong curvature, suggesting that the relationship between MIN and MAX is reasonably linear. However, the spread of residuals increases slightly at higher fitted values, indicating a bit of non-constant variance. The Q–Q Plot shows residuals that are mostly aligned in the center, but display noticeable change in the tails, suggesting that the residuals are not perfectly normally distributed. The Residuals vs. Order plot shows random scatter with no clear pattern, suggesting that the observations are independent. Overall, while there is some minor non-normality and do not indicate severe violations, and the linear regression model appears reasonably appropriate.
+
+
+```{r}
+
+par(mfrow=c(1,3))
+plot(weather.lm, which=1)
+qqnorm(weather.lm$residuals)
+qqline(weather.lm$residuals, col="red")
+mtext(side=3,text="Q-Q Plot of Residuals")
+plot(weather.lm$residuals, type="b")
+mtext(side=3, text="Residuals vs. Order")
+
+```
+
+## Summary
+
+In conclusion the finding of our weather data may be a bit surprising since the data shows Wendover being overall warmer than Marathon. It seems Mendover has higher highs and lower lows and also changes temperature at a more rapid pace. When thinking about Wendover it is a desert landscape, so it makes sense that it could get hotter than Florida since Florida is a tropical climate. It's also important to consider that Marathon is surrounded by water and since water has a high specific heat level (meaning it takes large amounts of heat to increase the water by one degree) this means Marathon wouldn't wavier in temperature drastically like Wendover can.

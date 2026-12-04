@@ -1,0 +1,237 @@
+---
+title: "Predicting House Selling Prices"
+format:
+  html:
+    code-fold: true
+    code-summary: "Show Code"
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+  error: false
+---
+
+## Cleaning & Mutating Data 
+
+```{r}
+
+library(tidyverse)
+library(pander)
+
+# reading in data
+train <- read_csv("~/Downloads/train.csv", skip = 1)
+train[] <- lapply(train, function(x) if(is.character(x)) as.factor(x) else x)
+
+# cleaning columns chosen for my lm and fixing those SILLLYYYYY NAs
+train_clean <- train |>
+  mutate(
+    TotalBsmtSF  = replace_na(TotalBsmtSF, 0),
+    BsmtFinSF1   = replace_na(BsmtFinSF1, 0),
+    BsmtFinSF2   = replace_na(BsmtFinSF2, 0),
+    BsmtUnfSF    = replace_na(BsmtUnfSF, 0),
+    GarageCars   = replace_na(GarageCars, 0),
+    
+#  this is the finished living area vs unfinished basement + outdoor deck/porch space
+    FinishedSF   = GrLivArea + BsmtFinSF1 + BsmtFinSF2,
+    PorchDeckSF  = WoodDeckSF + OpenPorchSF + EnclosedPorch + `3SsnPorch` + ScreenPorch,
+    
+# prepping age of home, the remodel & key sale indicators /for my lm
+    YearsSinceRemod = pmax(0, YrSold - YearRemodAdd),
+    HasCentralAir   = ifelse(as.character(CentralAir) == "Y", 1, 0),
+    IsTypicalFunc   = ifelse(as.character(Functional) == "Typ", 1, 0),
+    IsAbnormSale    = ifelse(as.character(SaleCondition) == "Abnorml", 1, 0),
+    IsPartialSale   = ifelse(as.character(SaleCondition) == "Partial", 1, 0),
+    HasWalkoutBsmt  = ifelse(!is.na(BsmtExposure) & as.character(BsmtExposure) == "Gd", 1, 0),
+    
+# also have to clean the numeric quality scales
+    ExterQualNum   = as.numeric(factor(as.character(ExterQual), levels = c("Po", "Fa", "TA", "Gd", "Ex"))),
+    KitchenQualNum = as.numeric(factor(as.character(KitchenQual), levels = c("Po", "Fa", "TA", "Gd", "Ex"))),
+    BsmtQualNum    = ifelse(is.na(BsmtQual), 0,
+                          as.numeric(factor(as.character(BsmtQual), levels = c("Po", "Fa", "TA", "Gd", "Ex")))),
+    
+# doing a three tier system for the neighborhoods, i ranked them by median saleprice
+    NbhdTier = case_when(
+      as.character(Neighborhood) %in% c("NoRidge", "NridgHt", "StoneBr", "Timber", "Veenker", "Somerst", "ClearCr", "Crawfor") ~ "Premium",
+      as.character(Neighborhood) %in% c("IDOTRR", "MeadowV", "BrDale", "OldTown", "Edwards", "BrkSide", "Sawyer", "SWISU") ~ "Economy",
+      TRUE ~ "Standard"
+    ),
+    NbhdTier = factor(NbhdTier, levels = c("Economy", "Standard", "Premium"))
+  )
+
+```
+
+## Simulation & Fitted Model
+
+```{r}
+
+# splitting time for the simulation YAYYY
+set.seed(121)
+num_rows <- 1000
+keep <- sample(1:nrow(train_clean), num_rows)
+mytrain <- train_clean[keep, ]
+mytest  <- train_clean[-keep, ]
+
+# final model choice
+final_lm <- lm(
+  log(SalePrice) ~ FinishedSF + OverallQual +
+    I(FinishedSF^2) +
+    BsmtUnfSF +
+    PorchDeckSF +
+    YearBuilt +
+    OverallCond +
+    YearsSinceRemod +
+    NbhdTier +
+    GarageCars +
+    Fireplaces +
+    HasCentralAir +
+    IsTypicalFunc +
+    IsAbnormSale +
+    IsPartialSale +
+    ExterQualNum +
+    KitchenQualNum +
+    log(LotArea),
+  data = mytrain
+)
+
+summary(final_lm)
+
+pred_log <- predict(final_lm, newdata = mytest)
+y_test_log <- log(mytest$SalePrice)
+n_test <- nrow(mytest)
+p <- length(coef(final_lm)) - 1
+
+r2_val_log <- 1 - sum((y_test_log - pred_log)^2) / sum((y_test_log - mean(y_test_log))^2)
+adj_r2_val_log <- 1 - (1 - r2_val_log) * (n_test - 1) / (n_test - p - 1)
+
+smear <- mean(exp(residuals(final_lm)))
+pred_dollar <- exp(pred_log) * smear
+r2_val_dollar <- 1 - sum((mytest$SalePrice - pred_dollar)^2) / sum((mytest$SalePrice - mean(mytest$SalePrice))^2)
+adj_r2_val_dollar <- 1 - (1 - r2_val_dollar) * (n_test - 1) / (n_test - p - 1)
+
+cat("\nTraining Adj R2 (log):", round(summary(final_lm)$adj.r.squared, 4),
+    "\nValidation Adj R2 (log):", round(adj_r2_val_log, 4),
+    "\nValidation Adj R2 ($):  ", round(adj_r2_val_dollar, 4), "\n")
+
+```
+
+So overall my model got a Training Adjusted $R^2$ of 0.907 and a Validation Adjusted $R^2$ of 0.9113 (and 0.9056 when converted back to actual dollars). Since the validation score is bascally just as high as the training score, that tells me the model isnt overfitting and actually generalizes really well to the 460 unseen houses in mytest.
+
+## Model Interpretation (my lm put into words essentially)
+
+If you just want to look at my lm and interpret it yourself then you can skip this part...
+
+Since I used `log(SalePrice)` as the response variable, each coefficient in my model converts into a percentage change in the house's expected price using $(e^{\beta} - 1) \times 100\%$, holding everything else equal. Starting with size, finished living area `FinishedSF` pushes the price up a lot, while the squared term `I(FinishedSf^2)` is negative because of diminishing returns—basically meaning each extra square foot adds a ton of value to a smaller or average sized hone, and slightly less per square foot once a house is already huuge. Lot size `log(LotArea)` works as a percentage relationship too, where havng a 10% bigger lot increaases the expected price by roughly **0.70%**.
+
+Build qualiity, locatiuon, and everyday upgrades make a huge difference as well. Every 1-point jump on the 1–10 quality scale `OverallQual` raises the ecpected price by **6.21%**, and each 1-point bump in maintenance condition `OverallCond` adds **4.11%**. Location also plays a big role—compared to a similar house in an `Economy` neighborhood, aa house in a `Standard` neighborhoood goes for **2.77% more**, while being in a `Premium` neighborhood gives a massive **12.10% price boost**. Practical features pay off too, with each extra garage spot `GarageCars` ading **5.35%** and having central AC `HasCentralAir` bumping the price up by **7.29%**.
+
+Lastly, the type of sale itself changes what buyers pay. Abnormall sales like foreclosures or short sales `IsAbnorSale` sell at a **9.36% discount** compared to normal sales, while brand-new partial construction homes `IsPartialSale` actually go for a **4.63% premium**.
+
+## Diagnostic Check
+
+```{r}
+
+par(mfrow = c(1, 3))
+plot(final_lm, which = c(1, 2, 5))
+
+```
+
+Overall, the diagnostic plots look pretty solid and show the model fits well. In the Residuals vs. Fitted plot, the red line stays pretty flat right around zero with an even scatter of dots, which means the log transformation and quadratic term handled the curved price patterns nicely. The Q-Q plot shows almost all the points hugging the diagonal normality line, with just a few super cheap outlier houses dipping down in the bottom-left tail. Finally, the Residuals vs. Leverage plot shows almost every house has low leverage, and even though a couple extreme houses (rows 471 and 575) sit near the Cook's distance curves, my high validation Adjusted $R^2$ proves they arent messing up predictions on new houses.
+
+## Visual Model
+
+```{r, results='hide'}
+
+library(Applr)
+library(ggplot2)
+
+autoplot(
+  final_lm,
+  aes(x = FinishedSF, color = factor(OverallQual)),
+  levels = list(OverallQual = c(4, 6, 8, 9)),
+  at = list(
+    BsmtUnfSF       = 480,
+    PorchDeckSF     = 100,
+    YearBuilt       = 1980,
+    OverallCond     = 5,
+    YearsSinceRemod = 15,
+    NbhdTier        = "Standard",
+    GarageCars      = 2,
+    Fireplaces      = 1,
+    HasCentralAir   = 1,
+    IsTypicalFunc   = 1,
+    IsAbnormSale    = 0,
+    IsPartialSale   = 0,
+    ExterQualNum    = 3,
+    KitchenQualNum  = 3,
+    LotArea         = 9500
+  )
+) +
+  labs(
+    title = "House Sale Price by Finished Square Footage & Quality Level",
+    subtitle = NULL,
+    x = "Finished Square Footage",
+    y = "Sale Price ($)",
+    color = "Overall Quality"
+  )
+
+```
+
+Keeping all the other house features constant, this graph shows that bigger homes sell for a lot more money across all three neighborhood tiers (Economy, Standard, and Premium). You can clearly see how much OverallQuality drives up the price—the lines jump higher as you move from average builds (greens and blues) to top-tier homes (purples and pinks). Premium neighborhoods also have higher starting prices and most of the huge, expensive houses. Because of our squared square-footage term (FinishedSF^2), the curve starts to level off and dip slightly past 5,000 square feet, mostly because there aren't many houses that massive in the dataset and a single low-priced outlier pulls the tail down.
+
+```{r}
+
+library(dplyr)
+
+par(mar = c(5, 6, 4, 2))
+
+plot_df <- mytrain |> filter(OverallQual %in% c(4, 6, 8, 9))
+
+plot(
+  SalePrice ~ FinishedSF,
+  data = plot_df,
+  col = adjustcolor(
+    case_when(
+      plot_df$OverallQual == 9 ~ "red3",
+      plot_df$OverallQual == 8 ~ "orange2",
+      plot_df$OverallQual == 6 ~ "green2",
+      plot_df$OverallQual == 4 ~ "blue3"
+    ),
+    alpha.f = 0.25
+  ),
+  pch = 16,
+  cex = 0.65,
+  xlab = "",
+  ylab = "",
+  main = "House Sale Price by Finished Square Footage & Quality Level",
+  yaxt = "n",
+  las = 1
+)
+
+title(xlab = "Finished Square Footage", ylab = "Sale Price ($)", line = 3.5)
+
+ticks <- axTicks(2)
+axis(2, at = ticks, labels = paste0("$", round(ticks / 1000), "k"), las = 1)
+
+add_slice_2d(final_lm, x_axis = "FinishedSF", OverallQual = 9, col = "red3",    lwd = 2.5)
+add_slice_2d(final_lm, x_axis = "FinishedSF", OverallQual = 8, col = "orange2", lwd = 2.5)
+add_slice_2d(final_lm, x_axis = "FinishedSF", OverallQual = 6, col = "green2",  lwd = 2.5)
+add_slice_2d(final_lm, x_axis = "FinishedSF", OverallQual = 4, col = "blue3",   lwd = 2.5)
+
+legend(
+  "topleft",
+  title = "Overall Quality",
+  legend = c("9 (Excellent)", "8 (Very Good)", "6 (Above Avg)", "4 (Below Avg)"),
+  col = c("red3", "orange2", "green2", "blue3"),
+  lty = 1,
+  lwd = 2.5,
+  bty = "n",
+  cex = 0.85
+)
+
+```
+
+
+This graph shows how predicted SalePrice goes up with FinishedSquare Footage across four different Overall Quality levels (4, 6, 8, and 9), while holding all the other variables constant at average baseline numbers. Every step up in buildd quality shifts the whole regression curve up to a higher price tier, and the slight curve shows the diminishing returns from the squared term (I(FinishedSF^2)). You can also see that the actual luxury homes up in the top cloud sell even higher than the purple and teal lines because in real life those houses also come with extra upgrades—like "premiium" neighborhoods, newer build years, and 3-car garages—that are held steady at average values in the graph.
+
+
+

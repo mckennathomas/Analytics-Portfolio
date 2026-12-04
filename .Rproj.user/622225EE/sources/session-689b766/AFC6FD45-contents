@@ -1,0 +1,137 @@
+---
+title: "Geospatial Urban Hierarchy: Top Three Population Centers by U.S. State"
+subtitle: "Multi-Layer Vector Cartography, Spatial Centroid Extraction, and Ranked Metro Scaling in R"
+description: "Constructing a multi-layer continental U.S. cartographic visualization in R using sf, USAboundaries, and ggrepel—combining state and county polygon boundaries with ranked urban population scaling."
+author: "McKenna Thomas"
+date: "2026-12-03"
+categories: [Data Wrangling & Visualization]
+format:
+  html:
+    code-fold: true
+    code-summary: "Show R Code"
+execute:
+  warning: false
+  message: false
+---
+
+## Project Overview
+
+Visualizing sub-national urban hierarchies across large geographic extents requires balancing multi-resolution boundary layers with legible point-feature annotations. This geospatial engineering exercise maps the **top three most populous cities across each of the 48 contiguous U.S. states**, pairing state-level boundaries with county-level administrative detail for **Idaho** and encoding both within-state rank and absolute population scale.
+
+---
+
+## Spatial Engineering & Cartographic Design
+
+Building a clean, non-overlapping national point-and-polygon map required four spatial processing steps in R (`sf` + `tidyverse`):
+
+1. **Multi-Resolution Polygon Layering:** Filtered contiguous U.S. state boundaries (`us_states()`) alongside county-level polygons (`us_counties()`) isolated specifically to Idaho to highlight local administrative granularity within a national frame.
+2. **Grouped Within-State Ranking:** Partitioned municipal records by state (`group_by(state_abbr)`), ranked cities by total population, and extracted the top three urban centers per state (`slice_head(n = 3)`).
+3. **Surface-Guaranteed Coordinate Extraction:** Computed interior point geometries via `st_point_on_surface()` before extracting planar `x`/`y` coordinates (`st_coordinates()`) and dropping geometry metadata (`st_drop_geometry()`) so `ggrepel::geom_label_repel()` can dynamically position callout boxes without colliding with markers.
+4. **Dual Visual Encoding:** Mapped within-state rank (`1st`, `2nd`, `3rd`) to a sequential navy-to-sky-blue palette while scaling point radii proportionally to total population (`pop_1000`).
+
+```{r}
+#| fig-width: 12
+#| fig-height: 7.5
+#| out-width: "100%"
+#| fig-align: "center"
+
+library(tidyverse)
+library(USAboundaries)
+library(sf)
+library(ggrepel)
+library(scales)
+library(knitr)
+
+# 1. Load contiguous U.S. state polygons and Idaho county boundaries
+states <- us_states() |>
+  filter(!state_name %in% c("Alaska", "Hawaii", "Puerto Rico"))
+
+id_counties <- us_counties() |>
+  filter(state_name == "Idaho")
+
+# 2. Rank top 3 most populous cities within each contiguous state
+top3 <- us_cities() |>
+  filter(state_abbr %in% setdiff(state.abb, c("AK", "HI"))) |>
+  filter(!is.na(population)) |>
+  group_by(state_abbr) |>
+  arrange(desc(population), .by_group = TRUE) |>
+  slice_head(n = 3) |>
+  mutate(
+    rank = row_number(),
+    pop_1000 = population / 1000
+  ) |>
+  ungroup()
+
+# 3. Extract interior surface coordinates for ggrepel label placement
+cities_labels <- top3 |>
+  mutate(geometry = st_point_on_surface(geometry)) |>
+  mutate(
+    x = st_coordinates(geometry)[, 1],
+    y = st_coordinates(geometry)[, 2]
+  ) |>
+  st_drop_geometry()
+
+# 4. Render multi-layer cartographic visualization
+ggplot() +
+  geom_sf(data = states, fill = "grey98", color = "gray40", linewidth = 0.45) +
+  geom_sf(data = id_counties, fill = "#EEF4FA", color = "gray45", linewidth = 0.35) +
+  geom_sf(
+    data = top3,
+    aes(color = factor(rank), size = pop_1000),
+    alpha = 0.92
+  ) +
+  geom_label_repel(
+    data = cities_labels,
+    aes(x = x, y = y, label = city),
+    size = 2.6,
+    color = "#08306B",
+    fill = "white",
+    label.size = 0.25,
+    box.padding = 0.22,
+    point.padding = 0.18,
+    segment.color = "#1D7DF2",
+    segment.size = 0.3,
+    max.overlaps = 40,
+    seed = 123
+  ) +
+  coord_sf(xlim = c(-125, -66), ylim = c(24, 50), expand = FALSE) +
+  scale_color_manual(
+    name = "Within-State Rank",
+    values = c("1" = "#08306B", "2" = "#1D7DF2", "3" = "#6BAED6"),
+    labels = c("1" = "1st Largest", "2" = "2nd Largest", "3" = "3rd Largest")
+  ) +
+  scale_size_continuous(
+    name = "Population (1,000s)",
+    breaks = c(500, 2000, 4000, 8000),
+    labels = comma,
+    range = c(1.2, 6)
+  ) +
+  labs(
+    title = "Top Three Population Centers by Contiguous U.S. State",
+    subtitle = "State-level rank encoding paired with county-level administrative boundaries for Idaho"
+  ) +
+  theme_bw(base_size = 12) +
+  theme(
+    panel.grid.major = element_line(color = "grey93"),
+    panel.grid.minor = element_blank(),
+    axis.title = element_blank(),
+    plot.title = element_text(face = "bold", size = 15),
+    plot.subtitle = element_text(color = "gray35", size = 11),
+    legend.position = "right"
+  )
+```
+
+---
+
+## Regional Urban Concentration Summary
+
+Comparing primary urban anchors across states highlights sharp structural differences between **single-metro dominant states** (where the #1 city far outweighs #2 and #3, such as New York, Illinois, and Arizona) and **polycentric states** (where population is distributed more evenly across multiple hubs, such as Texas, California, Ohio, and Idaho).
+
+```{r}
+top3 |>
+  st_drop_geometry() |>
+  filter(state_abbr %in% c("ID", "NY", "CA", "TX", "IL")) |>
+  select(State = state_name, Rank = rank, City = city, Population = population) |>
+  mutate(Population = comma(Population)) |>
+  kable(align = c("l", "c", "l", "r"))
+```

@@ -1,0 +1,21 @@
+[
+  {
+    "listing": "/projects.html",
+    "items": [
+      "/projects/usemployment/index.html",
+      "/projects/bankdeposits-time-series/index.html",
+      "/projects/jewelry-forecast/index.html",
+      "/projects/regression-autocorrelation/index.html",
+      "/projects/gdp-buisness-cycles/index.html",
+      "/projects/senior-capstone/index.html",
+      "/projects/revolving-credit/index.html",
+      "/projects/visual-recreations/index.html",
+      "/projects/africa-church-growth/index.html",
+      "/projects/vehicle-log/index.html",
+      "/projects/urban-map/index.html",
+      "/projects/interplanetary-risk/index.html",
+      "/projects/dam-risk/index.html",
+      "/projects/housing-prices/index.html"
+    ]
+  }
+]

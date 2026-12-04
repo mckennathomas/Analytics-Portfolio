@@ -1,0 +1,32 @@
+{
+    "id": "DF8DA810",
+    "path": "~/Downloads/Analytics-Portfolio/projects.qmd",
+    "project_path": "projects.qmd",
+    "type": "quarto_markdown",
+    "hash": "0",
+    "contents": "",
+    "dirty": false,
+    "created": 1796334040703.0,
+    "source_on_save": false,
+    "relative_order": 3,
+    "properties": {
+        "rmdVisualMode": "true",
+        "rmdVisualWrapConfigured": "true",
+        "tempName": "Untitled1",
+        "source_window_id": "",
+        "Source": "Source",
+        "docOutlineVisible": "1",
+        "rmdVisualCollapsedChunks": "",
+        "cursorPosition": "12,3",
+        "scrollLine": "0",
+        "rmdVisualModeLocation": "346:0"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1796340872,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1796340872,
+    "read_only": false,
+    "read_only_alternatives": []
+}

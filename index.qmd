@@ -1,0 +1,51 @@
+---
+title: "McKenna Thomas"
+subtitle: "Data Analyst & Reporting Specialist | Statistical Modeling, Time Series & BI"
+about:
+  template: jolla
+  links:
+    - icon: file-earmark-person
+      text: Resume
+      href: McKennaThomasGradResume.pdf
+      target: _blank
+    - icon: linkedin
+      text: LinkedIn
+      href: https://linkedin.com/in/mckennathomas7
+    - icon: folder2-open
+      text: View Projects
+      href: projects.qmd
+---
+
+I turn raw operational, financial, and economic data into clear statistical insights and decision-ready reports. My work combines rigorous statistical modeling in **R** with clean data engineering, geospatial mapping, and executive-focused reporting across **Time Series Analysis**, **Risk Analysis**, **Data Wrangling**, **Data Visualization**, and **Regression**.
+
+---
+
+### Core Analytical Areas
+
+::: {.grid}
+
+::: {.g-col-12 .g-col-md-6 .pillar-card}
+#### [Time Series Analysis](projects.qmd#category=Time%20Series%20Analysis)
+
+Trend and seasonal decomposition, stationarity diagnostics, and forecasting models for macroeconomic and financial cycles.
+:::
+
+::: {.g-col-12 .g-col-md-6 .pillar-card}
+#### [Risk Analysis](projects.qmd#category=Risk%20Analysis)
+
+Monte Carlo simulation, tail-risk quantification, and structured scenario modeling to evaluate financial and infrastructure exposure.
+:::
+
+::: {.g-col-12 .g-col-md-6 .pillar-card}
+#### [Data Wrangling](projects.qmd#category=Data%20Wrangling) & [Visualization](projects.qmd#category=Data%20Visualization)
+
+Multi-source API/web scraping pipelines, spatial cartography, and publication-grade `ggplot2` visual reporting built under strict deadlines.
+:::
+
+::: {.g-col-12 .g-col-md-6 .pillar-card}
+#### [Regression](projects.qmd#category=Regression)
+
+Multiple regression, ANCOVA, and interaction testing to isolate key drivers while controlling for baseline covariates.
+:::
+
+:::

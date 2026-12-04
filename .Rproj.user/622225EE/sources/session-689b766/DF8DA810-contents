@@ -1,0 +1,13 @@
+---
+title: "Analytics Portfolio"
+subtitle: "Selected projects in time series analysis, risk analysis, data wrangling & visualization, and regression"
+listing:
+  contents: projects
+  sort: "date desc"
+  type: grid
+  categories: true
+  sort-ui: false
+  filter-ui: true
+  fields: [image, date, title, description, categories]
+page-layout: full
+---

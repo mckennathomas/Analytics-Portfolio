@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.27">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="McKenna Thomas">
+<meta name="dcterms.date" content="2026-12-03">
+<meta name="description" content="Evaluating AR(p), MA(q), and ARMA(p,q) time series models on year-over-year U.S. Real GDP growth to identify the most parsimonious specification for macroeconomic business cycles.">
+
+<title>Modeling U.S. Real GDP Business Cycles with ARMA Processes – McKenna Thomas | Data Analytics Portfolio</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-fd0517fce9076b930dee71f9b660ff49.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">McKenna Thomas | Data Analytics Portfolio</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../McKennaThomasGradResume.pdf" target="_blank"> <i class="bi bi-file-earmark-person" role="img">
+</i> 
+<span class="menu-text">Resume</span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://linkedin.com/in/mckennathomas7"> <i class="bi bi-linkedin" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#executive-summary" id="toc-executive-summary" class="nav-link active" data-scroll-target="#executive-summary">Executive Summary</a></li>
+  <li><a href="#theoretical-framework-stationary-process-identification" id="toc-theoretical-framework-stationary-process-identification" class="nav-link" data-scroll-target="#theoretical-framework-stationary-process-identification">Theoretical Framework: Stationary Process Identification</a></li>
+  <li><a href="#empirical-analysis-u.s.-real-gdp-growth-19912024" id="toc-empirical-analysis-u.s.-real-gdp-growth-19912024" class="nav-link" data-scroll-target="#empirical-analysis-u.s.-real-gdp-growth-19912024">Empirical Analysis: U.S. Real GDP Growth (1991–2024)</a>
+  <ul class="collapse">
+  <li><a href="#data-preparation-business-cycle-dynamics" id="toc-data-preparation-business-cycle-dynamics" class="nav-link" data-scroll-target="#data-preparation-business-cycle-dynamics">Data Preparation &amp; Business Cycle Dynamics</a></li>
+  <li><a href="#autocorrelation-diagnostics" id="toc-autocorrelation-diagnostics" class="nav-link" data-scroll-target="#autocorrelation-diagnostics">Autocorrelation Diagnostics</a></li>
+  </ul></li>
+  <li><a href="#candidate-model-estimation" id="toc-candidate-model-estimation" class="nav-link" data-scroll-target="#candidate-model-estimation">Candidate Model Estimation</a>
+  <ul class="collapse">
+  <li><a href="#autoregressive-specifications-ar1-through-ar4" id="toc-autoregressive-specifications-ar1-through-ar4" class="nav-link" data-scroll-target="#autoregressive-specifications-ar1-through-ar4">1. Autoregressive Specifications: <span class="math inline">\(AR(1)\)</span> through <span class="math inline">\(AR(4)\)</span></a></li>
+  <li><a href="#moving-average-specifications-ma1-through-ma4" id="toc-moving-average-specifications-ma1-through-ma4" class="nav-link" data-scroll-target="#moving-average-specifications-ma1-through-ma4">2. Moving Average Specifications: <span class="math inline">\(MA(1)\)</span> through <span class="math inline">\(MA(4)\)</span></a></li>
+  <li><a href="#mixed-specifications-armapq" id="toc-mixed-specifications-armapq" class="nav-link" data-scroll-target="#mixed-specifications-armapq">3. Mixed Specifications: <span class="math inline">\(ARMA(p,q)\)</span></a></li>
+  </ul></li>
+  <li><a href="#final-model-comparison-conclusion" id="toc-final-model-comparison-conclusion" class="nav-link" data-scroll-target="#final-model-comparison-conclusion">Final Model Comparison &amp; Conclusion</a>
+  <ul class="collapse">
+  <li><a href="#key-takeaways" id="toc-key-takeaways" class="nav-link" data-scroll-target="#key-takeaways">Key Takeaways</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Modeling U.S. Real GDP Business Cycles with ARMA Processes</h1>
+<p class="subtitle lead">A Comparative Evaluation of Autoregressive and Moving Average Models (1991–2024)</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">Time Series Analysis</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Evaluating AR(p), MA(q), and ARMA(p,q) time series models on year-over-year U.S. Real GDP growth to identify the most parsimonious specification for macroeconomic business cycles.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>McKenna Thomas </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 3, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="executive-summary" class="level2">
+<h2 class="anchored" data-anchor-id="executive-summary">Executive Summary</h2>
+<p>Macroeconomic business cycles—alternating phases of economic expansion, peak, contraction, and trough—drive monetary policy, corporate investment, and credit risk decisions. Using quarterly U.S. Real GDP data from 1991 Q1 through 2024 Q4, this project evaluates competing stationary stochastic models—<span class="math inline">\(AR(p)\)</span>, <span class="math inline">\(MA(q)\)</span>, and <span class="math inline">\(ARMA(p,q)\)</span>—to capture year-over-year real GDP growth dynamics.</p>
+<p>Model comparison across information criteria (AIC, AICc, BIC), parameter significance, and parsimony demonstrates that a <strong>third-order moving average model, <span class="math inline">\(MA(3)\)</span></strong>, outperforms higher-order autoregressive and mixed <span class="math inline">\(ARMA(2,2)\)</span> alternatives, capturing short-term macroeconomic shock persistence without overparameterization or invertibility issues.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load required packages</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>pacman<span class="sc">::</span><span class="fu">p_load</span>(</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  tidyverse,  <span class="co"># Data manipulation and visualization</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  tsibble,    <span class="co"># Time series data structures</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  fable,      <span class="co"># Time series modeling and diagnostics</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  feasts,     <span class="co"># Autocorrelation functions (ACF/PACF)</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  ggtime,     <span class="co"># Time series plotting helpers</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  rio,        <span class="co"># Data import</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  pander,     <span class="co"># Formatted summary tables</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  patchwork   <span class="co"># Multi-panel plot composition</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<hr>
+</section>
+<section id="theoretical-framework-stationary-process-identification" class="level2">
+<h2 class="anchored" data-anchor-id="theoretical-framework-stationary-process-identification">Theoretical Framework: Stationary Process Identification</h2>
+<p>Before modeling empirical macroeconomic data, theoretical autocorrelation (ACF) and partial autocorrelation (PACF) signatures provide a diagnostic baseline for distinguishing stationary time series structures:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Diagnostic</th>
+<th style="text-align: left;"><span class="math inline">\(AR(p)\)</span> Process</th>
+<th style="text-align: left;"><span class="math inline">\(MA(q)\)</span> Process</th>
+<th style="text-align: left;"><span class="math inline">\(ARMA(p,q)\)</span> Process</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>ACF</strong></td>
+<td style="text-align: left;">Tails off gradually</td>
+<td style="text-align: left;">Cuts off sharply after lag <span class="math inline">\(q\)</span></td>
+<td style="text-align: left;">Tails off gradually</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>PACF</strong></td>
+<td style="text-align: left;">Cuts off sharply after lag <span class="math inline">\(p\)</span></td>
+<td style="text-align: left;">Tails off gradually</td>
+<td style="text-align: left;">Tails off gradually</td>
+</tr>
+</tbody>
+</table>
+<p>To illustrate mixed-process behavior under controlled conditions, 10,000 observations were simulated from a stationary <span class="math inline">\(ARMA(3,3)\)</span> process with autoregressive coefficients <span class="math inline">\(\phi = (0.5, 0.3, 0.1)\)</span> and moving average coefficients <span class="math inline">\(\theta = (-0.7, -0.5, 0.2)\)</span>.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">10000</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>ar_coeffs <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.3</span>, <span class="fl">0.1</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>ma_coeffs <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="sc">-</span><span class="fl">0.7</span>, <span class="sc">-</span><span class="fl">0.5</span>, <span class="fl">0.2</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>arma33_process <span class="ot">&lt;-</span> <span class="fu">arima.sim</span>(<span class="at">n =</span> n, <span class="at">model =</span> <span class="fu">list</span>(<span class="at">ar =</span> ar_coeffs, <span class="at">ma =</span> ma_coeffs), <span class="at">sd =</span> <span class="dv">1</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>arma_33 <span class="ot">&lt;-</span> <span class="fu">as_tsibble</span>(<span class="fu">tibble</span>(<span class="at">Time =</span> <span class="dv">1</span><span class="sc">:</span>n, <span class="at">value =</span> arma33_process), <span class="at">index =</span> Time)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>p_sim_acf <span class="ot">&lt;-</span> arma_33 <span class="sc">|&gt;</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ACF</span>(value) <span class="sc">|&gt;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">autoplot</span>() <span class="sc">+</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Sample ACF: Simulated ARMA(3, 3)"</span>, <span class="at">x =</span> <span class="st">"Lag"</span>, <span class="at">y =</span> <span class="st">"ACF"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>p_sim_pacf <span class="ot">&lt;-</span> arma_33 <span class="sc">|&gt;</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">PACF</span>(value) <span class="sc">|&gt;</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">autoplot</span>() <span class="sc">+</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Sample PACF: Simulated ARMA(3, 3)"</span>, <span class="at">x =</span> <span class="st">"Lag"</span>, <span class="at">y =</span> <span class="st">"PACF"</span>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>p_sim_acf <span class="sc">/</span> p_sim_pacf</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-2-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>As predicted by theory, both the sample ACF and sample PACF of the simulated <span class="math inline">\(ARMA(3,3)\)</span> process decay gradually rather than cutting off abruptly at a single lag, confirming why visual diagnostics must be paired with formal information criteria when evaluating mixed models.</p>
+<hr>
+</section>
+<section id="empirical-analysis-u.s.-real-gdp-growth-19912024" class="level2">
+<h2 class="anchored" data-anchor-id="empirical-analysis-u.s.-real-gdp-growth-19912024">Empirical Analysis: U.S. Real GDP Growth (1991–2024)</h2>
+<section id="data-preparation-business-cycle-dynamics" class="level3">
+<h3 class="anchored" data-anchor-id="data-preparation-business-cycle-dynamics">Data Preparation &amp; Business Cycle Dynamics</h3>
+<p>Quarterly U.S. Real GDP data from FRED were transformed into year-over-year percentage growth rates (<code>year_over_year</code>) from 1991 Q1 through 2024 Q4. Expressing output as an annual growth rate removes non-stationary level trends while clearly isolating cyclical contractions—most notably the 2001 recession, the 2008–2009 Great Recession, and the sharp 2020 COVID-19 shock and rebound.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>gdp_ts <span class="ot">&lt;-</span> readr<span class="sc">::</span><span class="fu">read_csv</span>(<span class="st">"https://byuistats.github.io/timeseries/data/gdp_fred.csv"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">year_over_year =</span> gdp_millions <span class="sc">/</span> <span class="fu">lag</span>(gdp_millions, <span class="dv">4</span>) <span class="sc">-</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">quarter =</span> <span class="fu">yearquarter</span>(<span class="fu">mdy</span>(quarter))) <span class="sc">|&gt;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(quarter <span class="sc">&gt;=</span> <span class="fu">yearquarter</span>(<span class="fu">my</span>(<span class="st">"Jan 1990"</span>)) <span class="sc">&amp;</span> quarter <span class="sc">&lt;</span> <span class="fu">yearquarter</span>(<span class="fu">my</span>(<span class="st">"Jan 2025"</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">na.omit</span>() <span class="sc">|&gt;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">t =</span> <span class="dv">1</span><span class="sc">:</span><span class="fu">n</span>(),</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">std_t =</span> (t <span class="sc">-</span> <span class="fu">mean</span>(t)) <span class="sc">/</span> <span class="fu">sd</span>(t)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as_tsibble</span>(<span class="at">index =</span> quarter)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>gdp_ts <span class="sc">|&gt;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">autoplot</span>(year_over_year) <span class="sc">+</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">percent_format</span>()) <span class="sc">+</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Year-over-Year Percentage Change in U.S. Real GDP"</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Quarterly Business Cycle Fluctuations (1991 Q1 – 2024 Q4)"</span>,</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Quarter"</span>,</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"YoY Real GDP Growth (%)"</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-3-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="autocorrelation-diagnostics" class="level3">
+<h3 class="anchored" data-anchor-id="autocorrelation-diagnostics">Autocorrelation Diagnostics</h3>
+<p>Examining the empirical ACF and PACF of year-over-year real GDP growth guides candidate model specification:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>p_acf <span class="ot">&lt;-</span> gdp_ts <span class="sc">|&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ACF</span>(year_over_year) <span class="sc">|&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">autoplot</span>() <span class="sc">+</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"ACF: YoY U.S. Real GDP Growth"</span>, <span class="at">x =</span> <span class="st">"Lag (Quarters)"</span>, <span class="at">y =</span> <span class="st">"ACF"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>p_pacf <span class="ot">&lt;-</span> gdp_ts <span class="sc">|&gt;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">PACF</span>(year_over_year) <span class="sc">|&gt;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">autoplot</span>() <span class="sc">+</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"PACF: YoY U.S. Real GDP Growth"</span>, <span class="at">x =</span> <span class="st">"Lag (Quarters)"</span>, <span class="at">y =</span> <span class="st">"PACF"</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>p_acf <span class="sc">/</span> p_pacf</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The sample ACF exhibits strong positive autocorrelation across lags 1 through 3 before dropping sharply inside the significance bounds at lag 4, while the PACF displays a decaying, oscillating pattern with recurring spikes. This signature points strongly toward an <strong><span class="math inline">\(MA(3)\)</span></strong> specification, though higher-order <span class="math inline">\(AR(p)\)</span> and mixed <span class="math inline">\(ARMA(p,q)\)</span> candidates warrant formal testing.</p>
+<hr>
+</section>
+</section>
+<section id="candidate-model-estimation" class="level2">
+<h2 class="anchored" data-anchor-id="candidate-model-estimation">Candidate Model Estimation</h2>
+<section id="autoregressive-specifications-ar1-through-ar4" class="level3">
+<h3 class="anchored" data-anchor-id="autoregressive-specifications-ar1-through-ar4">1. Autoregressive Specifications: <span class="math inline">\(AR(1)\)</span> through <span class="math inline">\(AR(4)\)</span></h3>
+<p>Four pure autoregressive models (<span class="math inline">\(p = 1, 2, 3, 4\)</span>) were estimated via maximum likelihood:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>ar_model <span class="ot">&lt;-</span> gdp_ts <span class="sc">|&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  fabletools<span class="sc">::</span><span class="fu">model</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">ar_1 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">ar_2 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">0</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">ar_3 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">3</span>, <span class="dv">0</span>, <span class="dv">0</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">ar_4 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">4</span>, <span class="dv">0</span>, <span class="dv">0</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>ar_model <span class="sc">|&gt;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glance</span>() <span class="sc">|&gt;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(.model, sigma2, log_lik, AIC, AICc, BIC) <span class="sc">|&gt;</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(AICc) <span class="sc">|&gt;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 16%">
+<col style="width: 13%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">sigma2</th>
+<th style="text-align: center;">log_lik</th>
+<th style="text-align: center;">AIC</th>
+<th style="text-align: center;">AICc</th>
+<th style="text-align: center;">BIC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">ar_4</td>
+<td style="text-align: center;">0.0002746</td>
+<td style="text-align: center;">366.6</td>
+<td style="text-align: center;">-721.1</td>
+<td style="text-align: center;">-720.5</td>
+<td style="text-align: center;">-703.6</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_3</td>
+<td style="text-align: center;">0.0002966</td>
+<td style="text-align: center;">361</td>
+<td style="text-align: center;">-711.9</td>
+<td style="text-align: center;">-711.5</td>
+<td style="text-align: center;">-697.3</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_1</td>
+<td style="text-align: center;">0.0003035</td>
+<td style="text-align: center;">358.4</td>
+<td style="text-align: center;">-710.9</td>
+<td style="text-align: center;">-710.7</td>
+<td style="text-align: center;">-702.1</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_2</td>
+<td style="text-align: center;">0.0003058</td>
+<td style="text-align: center;">358.4</td>
+<td style="text-align: center;">-708.9</td>
+<td style="text-align: center;">-708.6</td>
+<td style="text-align: center;">-697.2</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>ar_model <span class="sc">|&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tidy</span>() <span class="sc">|&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">sig =</span> p.value <span class="sc">&lt;</span> <span class="fl">0.05</span>) <span class="sc">|&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 14%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">term</th>
+<th style="text-align: center;">estimate</th>
+<th style="text-align: center;">std.error</th>
+<th style="text-align: center;">statistic</th>
+<th style="text-align: center;">p.value</th>
+<th style="text-align: center;">sig</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">ar_1</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.75</td>
+<td style="text-align: center;">0.0557</td>
+<td style="text-align: center;">13.46</td>
+<td style="text-align: center;">8.592e-27</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_1</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.01211</td>
+<td style="text-align: center;">0.001452</td>
+<td style="text-align: center;">8.339</td>
+<td style="text-align: center;">7.385e-14</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_2</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.7494</td>
+<td style="text-align: center;">0.08531</td>
+<td style="text-align: center;">8.785</td>
+<td style="text-align: center;">5.983e-15</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_2</td>
+<td style="text-align: center;">ar2</td>
+<td style="text-align: center;">0.0007915</td>
+<td style="text-align: center;">0.08534</td>
+<td style="text-align: center;">0.009275</td>
+<td style="text-align: center;">0.9926</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_2</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.0121</td>
+<td style="text-align: center;">0.001452</td>
+<td style="text-align: center;">8.331</td>
+<td style="text-align: center;">7.699e-14</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_3</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.7496</td>
+<td style="text-align: center;">0.08357</td>
+<td style="text-align: center;">8.97</td>
+<td style="text-align: center;">2.09e-15</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_3</td>
+<td style="text-align: center;">ar2</td>
+<td style="text-align: center;">0.144</td>
+<td style="text-align: center;">0.1047</td>
+<td style="text-align: center;">1.375</td>
+<td style="text-align: center;">0.1714</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_3</td>
+<td style="text-align: center;">ar3</td>
+<td style="text-align: center;">-0.1894</td>
+<td style="text-align: center;">0.0834</td>
+<td style="text-align: center;">-2.271</td>
+<td style="text-align: center;">0.0247</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_3</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.01426</td>
+<td style="text-align: center;">0.001439</td>
+<td style="text-align: center;">9.907</td>
+<td style="text-align: center;">9.443e-18</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_4</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.6951</td>
+<td style="text-align: center;">0.08156</td>
+<td style="text-align: center;">8.523</td>
+<td style="text-align: center;">2.626e-14</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_4</td>
+<td style="text-align: center;">ar2</td>
+<td style="text-align: center;">0.1851</td>
+<td style="text-align: center;">0.1014</td>
+<td style="text-align: center;">1.825</td>
+<td style="text-align: center;">0.07019</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_4</td>
+<td style="text-align: center;">ar3</td>
+<td style="text-align: center;">0.02101</td>
+<td style="text-align: center;">0.1008</td>
+<td style="text-align: center;">0.2083</td>
+<td style="text-align: center;">0.8353</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ar_4</td>
+<td style="text-align: center;">ar4</td>
+<td style="text-align: center;">-0.2788</td>
+<td style="text-align: center;">0.0814</td>
+<td style="text-align: center;">-3.425</td>
+<td style="text-align: center;">0.0008122</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ar_4</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.01809</td>
+<td style="text-align: center;">0.001395</td>
+<td style="text-align: center;">12.97</td>
+<td style="text-align: center;">1.556e-25</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Among the pure autoregressive specifications, <strong><span class="math inline">\(AR(4)\)</span></strong> achieves the lowest AIC, AICc, BIC, and residual variance (<span class="math inline">\(\sigma^2\)</span>). However, its second and third lag coefficients (<span class="math inline">\(\phi_2, \phi_3\)</span>) are not statistically significant (<span class="math inline">\(p &gt; 0.05\)</span>), indicating unnecessary parameter complexity to capture the four-quarter overlap inherent in year-over-year growth rates.</p>
+</section>
+<section id="moving-average-specifications-ma1-through-ma4" class="level3">
+<h3 class="anchored" data-anchor-id="moving-average-specifications-ma1-through-ma4">2. Moving Average Specifications: <span class="math inline">\(MA(1)\)</span> through <span class="math inline">\(MA(4)\)</span></h3>
+<p>Next, four moving average models (<span class="math inline">\(q = 1, 2, 3, 4\)</span>) were fitted to test whether macroeconomic shocks dissipate after a finite number of quarters:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>ma_model <span class="ot">&lt;-</span> gdp_ts <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  fabletools<span class="sc">::</span><span class="fu">model</span>(</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">ma_1 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">ma_2 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">ma_3 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">ma_4 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">4</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>))</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>ma_model <span class="sc">|&gt;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glance</span>() <span class="sc">|&gt;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(.model, sigma2, log_lik, AIC, AICc, BIC) <span class="sc">|&gt;</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(AICc) <span class="sc">|&gt;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 16%">
+<col style="width: 13%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">sigma2</th>
+<th style="text-align: center;">log_lik</th>
+<th style="text-align: center;">AIC</th>
+<th style="text-align: center;">AICc</th>
+<th style="text-align: center;">BIC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">ma_3</td>
+<td style="text-align: center;">0.0001727</td>
+<td style="text-align: center;">393.3</td>
+<td style="text-align: center;">-776.6</td>
+<td style="text-align: center;">-776.1</td>
+<td style="text-align: center;">-762</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_4</td>
+<td style="text-align: center;">0.0001734</td>
+<td style="text-align: center;">393.5</td>
+<td style="text-align: center;">-775.1</td>
+<td style="text-align: center;">-774.4</td>
+<td style="text-align: center;">-757.6</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_2</td>
+<td style="text-align: center;">0.0003116</td>
+<td style="text-align: center;">355.2</td>
+<td style="text-align: center;">-702.5</td>
+<td style="text-align: center;">-702.2</td>
+<td style="text-align: center;">-690.8</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_1</td>
+<td style="text-align: center;">0.0003716</td>
+<td style="text-align: center;">344</td>
+<td style="text-align: center;">-682</td>
+<td style="text-align: center;">-681.8</td>
+<td style="text-align: center;">-673.3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>ma_model <span class="sc">|&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tidy</span>() <span class="sc">|&gt;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">sig =</span> p.value <span class="sc">&lt;</span> <span class="fl">0.05</span>) <span class="sc">|&gt;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">term</th>
+<th style="text-align: center;">estimate</th>
+<th style="text-align: center;">std.error</th>
+<th style="text-align: center;">statistic</th>
+<th style="text-align: center;">p.value</th>
+<th style="text-align: center;">sig</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">ma_1</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.9395</td>
+<td style="text-align: center;">0.0382</td>
+<td style="text-align: center;">24.6</td>
+<td style="text-align: center;">6.468e-52</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_1</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.04799</td>
+<td style="text-align: center;">0.003172</td>
+<td style="text-align: center;">15.13</td>
+<td style="text-align: center;">6.104e-31</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_2</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.1415</td>
+<td style="text-align: center;">0.0454</td>
+<td style="text-align: center;">3.117</td>
+<td style="text-align: center;">0.002233</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_2</td>
+<td style="text-align: center;">ma2</td>
+<td style="text-align: center;">0.9495</td>
+<td style="text-align: center;">0.03796</td>
+<td style="text-align: center;">25.01</td>
+<td style="text-align: center;">9.981e-53</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_2</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.04775</td>
+<td style="text-align: center;">0.003109</td>
+<td style="text-align: center;">15.36</td>
+<td style="text-align: center;">1.696e-31</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_3</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.9783</td>
+<td style="text-align: center;">0.03406</td>
+<td style="text-align: center;">28.72</td>
+<td style="text-align: center;">1.324e-59</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_3</td>
+<td style="text-align: center;">ma2</td>
+<td style="text-align: center;">1.013</td>
+<td style="text-align: center;">0.04129</td>
+<td style="text-align: center;">24.53</td>
+<td style="text-align: center;">8.748e-52</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_3</td>
+<td style="text-align: center;">ma3</td>
+<td style="text-align: center;">0.9651</td>
+<td style="text-align: center;">0.03888</td>
+<td style="text-align: center;">24.82</td>
+<td style="text-align: center;">2.319e-52</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_3</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.04787</td>
+<td style="text-align: center;">0.004345</td>
+<td style="text-align: center;">11.02</td>
+<td style="text-align: center;">1.43e-20</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_4</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.9271</td>
+<td style="text-align: center;">0.07778</td>
+<td style="text-align: center;">11.92</td>
+<td style="text-align: center;">7.139e-23</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_4</td>
+<td style="text-align: center;">ma2</td>
+<td style="text-align: center;">0.9593</td>
+<td style="text-align: center;">0.08361</td>
+<td style="text-align: center;">11.47</td>
+<td style="text-align: center;">9.804e-22</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_4</td>
+<td style="text-align: center;">ma3</td>
+<td style="text-align: center;">0.9075</td>
+<td style="text-align: center;">0.08711</td>
+<td style="text-align: center;">10.42</td>
+<td style="text-align: center;">4.777e-19</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ma_4</td>
+<td style="text-align: center;">ma4</td>
+<td style="text-align: center;">-0.05753</td>
+<td style="text-align: center;">0.0789</td>
+<td style="text-align: center;">-0.7291</td>
+<td style="text-align: center;">0.4672</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ma_4</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.04788</td>
+<td style="text-align: center;">0.004098</td>
+<td style="text-align: center;">11.68</td>
+<td style="text-align: center;">2.887e-22</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Consistent with the empirical ACF cutoff at lag 3, <strong><span class="math inline">\(MA(3)\)</span></strong> outperforms all other moving average specifications across every information criterion (AIC, AICc, BIC) and minimizes residual variance. Furthermore, all three moving average terms (<span class="math inline">\(\theta_1, \theta_2, \theta_3\)</span>) are statistically significant (<span class="math inline">\(p &lt; 0.05\)</span>).</p>
+</section>
+<section id="mixed-specifications-armapq" class="level3">
+<h3 class="anchored" data-anchor-id="mixed-specifications-armapq">3. Mixed Specifications: <span class="math inline">\(ARMA(p,q)\)</span></h3>
+<p>Finally, mixed <span class="math inline">\(ARMA(p,q)\)</span> candidates—including an exhaustive grid search over <span class="math inline">\(p, q \in \{0, 1, 2, 3\}\)</span>—were evaluated:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>arma_model <span class="ot">&lt;-</span> gdp_ts <span class="sc">|&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  fabletools<span class="sc">::</span><span class="fu">model</span>(</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">auto =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">3</span>, <span class="dv">0</span>, <span class="dv">0</span><span class="sc">:</span><span class="dv">3</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>),</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>                 <span class="at">stepwise =</span> <span class="cn">FALSE</span>, <span class="at">approx =</span> <span class="cn">FALSE</span>),</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">a101 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">a102 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">a201 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)),</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">a202 =</span> <span class="fu">ARIMA</span>(year_over_year <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> <span class="fu">pdq</span>(<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fu">PDQ</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>))</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>arma_model <span class="sc">|&gt;</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glance</span>() <span class="sc">|&gt;</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(.model, sigma2, log_lik, AIC, AICc, BIC) <span class="sc">|&gt;</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(AICc) <span class="sc">|&gt;</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 16%">
+<col style="width: 13%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">sigma2</th>
+<th style="text-align: center;">log_lik</th>
+<th style="text-align: center;">AIC</th>
+<th style="text-align: center;">AICc</th>
+<th style="text-align: center;">BIC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">a202</td>
+<td style="text-align: center;">0.0002211</td>
+<td style="text-align: center;">377.5</td>
+<td style="text-align: center;">-742.9</td>
+<td style="text-align: center;">-742.3</td>
+<td style="text-align: center;">-725.5</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a102</td>
+<td style="text-align: center;">0.0002282</td>
+<td style="text-align: center;">374.6</td>
+<td style="text-align: center;">-739.3</td>
+<td style="text-align: center;">-738.8</td>
+<td style="text-align: center;">-724.7</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">auto</td>
+<td style="text-align: center;">0.0002706</td>
+<td style="text-align: center;">367</td>
+<td style="text-align: center;">-721.9</td>
+<td style="text-align: center;">-721.3</td>
+<td style="text-align: center;">-704.4</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a201</td>
+<td style="text-align: center;">0.000274</td>
+<td style="text-align: center;">365.6</td>
+<td style="text-align: center;">-721.2</td>
+<td style="text-align: center;">-720.7</td>
+<td style="text-align: center;">-706.6</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a101</td>
+<td style="text-align: center;">0.0003058</td>
+<td style="text-align: center;">358.4</td>
+<td style="text-align: center;">-708.9</td>
+<td style="text-align: center;">-708.6</td>
+<td style="text-align: center;">-697.2</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>arma_model <span class="sc">|&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tidy</span>() <span class="sc">|&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">sig =</span> p.value <span class="sc">&lt;</span> <span class="fl">0.05</span>) <span class="sc">|&gt;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 14%">
+<col style="width: 16%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">term</th>
+<th style="text-align: center;">estimate</th>
+<th style="text-align: center;">std.error</th>
+<th style="text-align: center;">statistic</th>
+<th style="text-align: center;">p.value</th>
+<th style="text-align: center;">sig</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">auto</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">-0.1006</td>
+<td style="text-align: center;">0.08592</td>
+<td style="text-align: center;">-1.17</td>
+<td style="text-align: center;">0.2439</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">auto</td>
+<td style="text-align: center;">ar2</td>
+<td style="text-align: center;">0.5315</td>
+<td style="text-align: center;">0.07519</td>
+<td style="text-align: center;">7.069</td>
+<td style="text-align: center;">7.431e-11</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">auto</td>
+<td style="text-align: center;">ar3</td>
+<td style="text-align: center;">0.1417</td>
+<td style="text-align: center;">0.08536</td>
+<td style="text-align: center;">1.66</td>
+<td style="text-align: center;">0.09913</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">auto</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.9752</td>
+<td style="text-align: center;">0.02375</td>
+<td style="text-align: center;">41.07</td>
+<td style="text-align: center;">1.603e-78</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">auto</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.02077</td>
+<td style="text-align: center;">0.002665</td>
+<td style="text-align: center;">7.795</td>
+<td style="text-align: center;">1.499e-12</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a101</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.7503</td>
+<td style="text-align: center;">0.06852</td>
+<td style="text-align: center;">10.95</td>
+<td style="text-align: center;">2.13e-20</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a101</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">-0.0007379</td>
+<td style="text-align: center;">0.09259</td>
+<td style="text-align: center;">-0.00797</td>
+<td style="text-align: center;">0.9937</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a101</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.01209</td>
+<td style="text-align: center;">0.001451</td>
+<td style="text-align: center;">8.334</td>
+<td style="text-align: center;">7.562e-14</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a102</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.5081</td>
+<td style="text-align: center;">0.07385</td>
+<td style="text-align: center;">6.881</td>
+<td style="text-align: center;">1.985e-10</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a102</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.02508</td>
+<td style="text-align: center;">0.01919</td>
+<td style="text-align: center;">1.307</td>
+<td style="text-align: center;">0.1935</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a102</td>
+<td style="text-align: center;">ma2</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">0.0399</td>
+<td style="text-align: center;">25.06</td>
+<td style="text-align: center;">8.08e-53</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a102</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.02348</td>
+<td style="text-align: center;">0.002547</td>
+<td style="text-align: center;">9.219</td>
+<td style="text-align: center;">5.017e-16</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a201</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">-0.03362</td>
+<td style="text-align: center;">0.07688</td>
+<td style="text-align: center;">-0.4373</td>
+<td style="text-align: center;">0.6626</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a201</td>
+<td style="text-align: center;">ar2</td>
+<td style="text-align: center;">0.5364</td>
+<td style="text-align: center;">0.07657</td>
+<td style="text-align: center;">7.005</td>
+<td style="text-align: center;">1.035e-10</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a201</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.9825</td>
+<td style="text-align: center;">0.02541</td>
+<td style="text-align: center;">38.66</td>
+<td style="text-align: center;">3.122e-75</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a201</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.02407</td>
+<td style="text-align: center;">0.002722</td>
+<td style="text-align: center;">8.841</td>
+<td style="text-align: center;">4.334e-15</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a202</td>
+<td style="text-align: center;">ar1</td>
+<td style="text-align: center;">0.62</td>
+<td style="text-align: center;">0.08633</td>
+<td style="text-align: center;">7.181</td>
+<td style="text-align: center;">4.094e-11</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a202</td>
+<td style="text-align: center;">ar2</td>
+<td style="text-align: center;">-0.2056</td>
+<td style="text-align: center;">0.08585</td>
+<td style="text-align: center;">-2.394</td>
+<td style="text-align: center;">0.01801</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a202</td>
+<td style="text-align: center;">ma1</td>
+<td style="text-align: center;">0.01469</td>
+<td style="text-align: center;">0.02181</td>
+<td style="text-align: center;">0.6736</td>
+<td style="text-align: center;">0.5017</td>
+<td style="text-align: center;">FALSE</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">a202</td>
+<td style="text-align: center;">ma2</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">0.04043</td>
+<td style="text-align: center;">24.73</td>
+<td style="text-align: center;">3.514e-52</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">a202</td>
+<td style="text-align: center;">constant</td>
+<td style="text-align: center;">0.02795</td>
+<td style="text-align: center;">0.002497</td>
+<td style="text-align: center;">11.19</td>
+<td style="text-align: center;">5.104e-21</td>
+<td style="text-align: center;">TRUE</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>While <strong><span class="math inline">\(ARMA(2,2)\)</span></strong> achieves the best fit among the mixed candidates, its first moving average coefficient (<span class="math inline">\(\theta_1\)</span>) is statistically insignificant, and its second moving average parameter approaches the unit boundary (<span class="math inline">\(\theta_2 \approx 1\)</span>), signaling a potential invertibility concern.</p>
+<hr>
+</section>
+</section>
+<section id="final-model-comparison-conclusion" class="level2">
+<h2 class="anchored" data-anchor-id="final-model-comparison-conclusion">Final Model Comparison &amp; Conclusion</h2>
+<p>Comparing the top-performing candidate from each model family confirms the optimal specification for U.S. Real GDP growth:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  ar_model <span class="sc">|&gt;</span> <span class="fu">glance</span>() <span class="sc">|&gt;</span> <span class="fu">filter</span>(.model <span class="sc">==</span> <span class="st">"ar_4"</span>),</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  ma_model <span class="sc">|&gt;</span> <span class="fu">glance</span>() <span class="sc">|&gt;</span> <span class="fu">filter</span>(.model <span class="sc">==</span> <span class="st">"ma_3"</span>),</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  arma_model <span class="sc">|&gt;</span> <span class="fu">glance</span>() <span class="sc">|&gt;</span> <span class="fu">filter</span>(.model <span class="sc">==</span> <span class="st">"a202"</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(.model, sigma2, log_lik, AIC, AICc, BIC) <span class="sc">|&gt;</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">.model =</span> <span class="fu">c</span>(<span class="st">"AR(4)"</span>, <span class="st">"MA(3)"</span>, <span class="st">"ARMA(2,2)"</span>),</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">all_sig =</span> <span class="fu">c</span>(<span class="st">"No"</span>, <span class="st">"Yes"</span>, <span class="st">"No"</span>)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(AICc) <span class="sc">|&gt;</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>  pander<span class="sc">::</span><span class="fu">pander</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 13%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">.model</th>
+<th style="text-align: center;">sigma2</th>
+<th style="text-align: center;">log_lik</th>
+<th style="text-align: center;">AIC</th>
+<th style="text-align: center;">AICc</th>
+<th style="text-align: center;">BIC</th>
+<th style="text-align: center;">all_sig</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">MA(3)</td>
+<td style="text-align: center;">0.0001727</td>
+<td style="text-align: center;">393.3</td>
+<td style="text-align: center;">-776.6</td>
+<td style="text-align: center;">-776.1</td>
+<td style="text-align: center;">-762</td>
+<td style="text-align: center;">Yes</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">ARMA(2,2)</td>
+<td style="text-align: center;">0.0002211</td>
+<td style="text-align: center;">377.5</td>
+<td style="text-align: center;">-742.9</td>
+<td style="text-align: center;">-742.3</td>
+<td style="text-align: center;">-725.5</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">AR(4)</td>
+<td style="text-align: center;">0.0002746</td>
+<td style="text-align: center;">366.6</td>
+<td style="text-align: center;">-721.1</td>
+<td style="text-align: center;">-720.5</td>
+<td style="text-align: center;">-703.6</td>
+<td style="text-align: center;">No</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<section id="key-takeaways" class="level3">
+<h3 class="anchored" data-anchor-id="key-takeaways">Key Takeaways</h3>
+<ul>
+<li><strong>Optimal Specification — <span class="math inline">\(MA(3)\)</span>:</strong> The third-order moving average model achieves the lowest AIC, AICc, and BIC values, the smallest residual variance, and the highest log-likelihood among all evaluated models.</li>
+<li><strong>Parameter Efficiency &amp; Stability:</strong> Unlike <span class="math inline">\(AR(4)\)</span> and <span class="math inline">\(ARMA(2,2)\)</span>, every estimated parameter in <span class="math inline">\(MA(3)\)</span> is statistically significant, and the specification avoids the near-unit-root invertibility issue observed in <span class="math inline">\(ARMA(2,2)\)</span>.</li>
+<li><strong>Economic Interpretation:</strong> Because year-over-year GDP growth measures four-quarter overlapping changes, shocks to quarterly output naturally persist across three subsequent quarters before dissipating—aligning theoretical time series structure directly with empirical macroeconomic behavior.</li>
+</ul>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<script src="../../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

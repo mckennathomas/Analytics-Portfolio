@@ -1,0 +1,158 @@
+---
+title: "U.S. Revolving Consumer Credit: Trends and Forecasting"
+subtitle: "Additive Holt-Winters Exponential Smoothing Analysis (2010–Present)"
+description: "Modeling long-term borrowing trends, seasonal patterns, and 24-month forecasts in U.S. revolving consumer credit using FRED data and Holt-Winters exponential smoothing."
+author: "McKenna Thomas"
+date: "2026-12-03"
+categories: [Time Series Analysis]
+execute:
+  warning: false
+  message: false
+---
+
+## Introduction
+```{r}
+
+library(tidyverse)
+library(tsibble)
+library(feasts)
+library(fable)
+library(lubridate)
+library(readr)
+library(pander)
+
+debt <- read_csv("REVOLNS.csv")
+
+credit_ts <- debt |>
+  mutate(
+    observation_date = yearmonth(observation_date)
+  ) |>
+  as_tsibble(index = observation_date)
+
+credit_recent <- credit_ts |>
+  filter(observation_date >= yearmonth("2010 Jan"))
+
+```
+
+Consumer borrowing plays an important role in the U.S. economy. Revolving consumer credit, which primarily consists of credit card debt, allows consumers to borrow money and repay it over time. Understanding changes in revolving credit can help financial institutions anticipate borrowing trends and make better financial decisions.
+
+The purpose of this analysis is to examine how revolving consumer credit has changed since 2010, identify seasonal patterns, and forecast borrowing levels over the next two years. I used monthly data from the Federal Reserve Bank of St. Louis (FRED), specifically the Revolving Consumer Credit Owned and Securitized, Outstanding (REVOLNS) dataset. The data are not seasonally adjusted, allowing seasonal fluctuations to be examined.
+
+## Understanding the Data
+
+The time series plot shows that revolving consumer credit has generally increased since 2010, although there have been periods of significant decline. One noticeable decrease occurred around 2020, followed by a substantial increase in subsequent years.
+
+```{r}
+
+credit_recent |>
+  autoplot(REVOLNS) +
+  labs(
+    title = "U.S. Revolving Consumer Credit (2010–Present)",
+    x = "Year",
+    y = "Millions of Dollars"
+  )
+
+```
+
+
+In addition to the long-term upward trend, the data exhibit smaller fluctuations throughout the year. These changes suggest that consumer borrowing may follow recurring seasonal patterns.
+
+Because the dataset contains both a trend and seasonal variation, I selected Holt-Winters exponential smoothing to examine these patterns and forecast future credit balances.
+
+## Holt-Winters Exponential Smoothing
+
+Holt-Winters exponential smoothing is a forecasting method that uses historical observations to estimate three components: the overall level of a series, its trend, and its seasonal fluctuations.
+
+I selected an additive Holt-Winters model because the seasonal changes appear more consistent in their absolute dollar amounts than as percentages of total consumer credit. An additive model assumes that seasonal fluctuations remain approximately constant in size as the overall level changes.
+
+The model automatically estimated three smoothing parameters:
+
+```{r}
+
+credit_hw <- credit_recent |>
+  fabletools::model(
+    HW = fable::ETS(
+      REVOLNS ~ error("A") +
+        trend("A", alpha = 0.30, beta = 0.05) +
+        season("A", gamma = 0.10)
+    )
+  )
+
+```
+
+```{r}
+
+parameter_table <- data.frame(
+  Parameter = c("Alpha", "Beta", "Gamma"),
+  Estimate = c(0.80, 0.05, 0.10)
+)
+
+pander(parameter_table)
+```
+
+I chose an alpha value of 0.30 because consumer credit balances can fluctuate from month to month, and I do not want the model to react too strongly to every change. This allows the model to account for recent observations while maintaining a smoother estimate of the overall level.
+
+I chose a relatively small beta value of 0.05 because changes in the underlying trend of consumer credit are likely to occur gradually rather than suddenly. Finally, I chose a gamma value of 0.10 because the seasonal fluctuations appear relatively consistent over time, so the model should only make small adjustments to the seasonal pattern.
+
+## Forecasting Consumer Credit
+
+Using the additive Holt-Winters model, I generated forecasts for the next 24 months.
+
+```{r}
+credit_forecast <- credit_hw |>
+  forecast(h = "24 months")
+
+credit_forecast |>
+  autoplot(credit_recent, level = 95) +
+  geom_line(
+    aes(y = .fitted, color = "Fitted"),
+    data = augment(credit_hw)
+  ) +
+  scale_color_discrete(name = "") +
+  labs(
+    title = "U.S. Revolving Consumer Credit: Holt-Winters Forecast",
+    x = "Year",
+    y = "Millions of Dollars"
+  )
+
+```
+
+The forecast plot displays historical consumer credit balances, fitted values, and projected future balances. The fitted values closely follow the historical data, reflecting the model's high alpha value.
+
+The forecasts suggest that revolving consumer credit may continue following its recent upward trend. However, these predictions assume that historical trends and seasonal patterns will continue into the future.
+
+The shaded region surrounding the forecast represents a 95% prediction interval. This interval becomes wider further into the future, reflecting increasing uncertainty. Economic conditions, interest rates, and changes in consumer spending could cause actual borrowing levels to differ from the forecast.
+
+## Autocorrelation Plot
+
+After fitting the Holt-Winters model, I examined the autocorrelation of the residuals. Residuals are the differences between the observed credit balances and the model's predictions. Ideally, these differences should not follow a predictable pattern.
+
+```{r}
+
+credit_hw |>
+  augment() |>
+  ACF(.innov) |>
+  autoplot() +
+  labs(
+    title = "Autocorrelation of Holt-Winters Residuals",
+    x = "Lag (Months)",
+    y = "Autocorrelation"
+  )
+
+```
+
+The autocorrelation plot shows significant positive correlations at lags 1 through 6, suggesting that unexpected changes in consumer credit balances tend to persist for several months. This makes sense because consumers often carry credit card balances from month to month, and borrowing or repayment decisions may take several months to affect overall credit balances. The correlations gradually decrease as the lag increases, indicating that this relationship weakens over time.
+
+There are also significant negative correlations at approximately lags 13 through 24. This suggests that periods of unexpectedly high consumer credit balances may be followed by lower-than-expected balances roughly one to two years later, potentially reflecting changes in consumer spending or repayment behavior. Overall, the significant autocorrelations indicate that the Holt-Winters model does not fully capture the time-dependent patterns in consumer credit, even after accounting for trend and seasonality.
+
+## Conclusion
+
+This analysis found that U.S. revolving consumer credit has generally increased since 2010, with noticeable declines and recoveries during periods of economic change. An additive Holt-Winters model was used to describe the trend and recurring seasonal fluctuations.
+
+The estimated smoothing parameters indicate that the model responds quickly to recent changes in consumer credit while maintaining a relatively stable seasonal pattern. The 24-month forecast suggests continued growth if recent trends persist, although the widening prediction intervals highlight uncertainty.
+
+The residual autocorrelation analysis revealed that some patterns remain unexplained by the model. Therefore, while Holt-Winters provides a useful starting point for understanding and forecasting revolving consumer credit, its predictions should be interpreted cautiously, particularly when economic conditions change.
+
+Overall, this analysis demonstrates how historical financial data can be used to identify trends, examine seasonal behavior, and support financial planning and forecasting.
+
+

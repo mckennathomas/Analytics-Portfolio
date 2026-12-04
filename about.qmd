@@ -1,0 +1,45 @@
+---
+title: "About Me"
+subtitle: "Data Analyst & Reporting Specialist | Statistical Modeling, Time Series & Business Intelligence"
+image: headshot.JPG
+about:
+  template: trestles
+  image-shape: rounded
+  image-width: 15em
+  links:
+    - icon: file-earmark-person
+      text: Download Resume (PDF)
+      href: McKennaThomasGradResume.pdf
+      target: _blank
+    - icon: linkedin
+      text: LinkedIn
+      href: https://linkedin.com/in/mckennathomas7
+    - icon: folder2-open
+      text: Explore Projects
+      href: projects.qmd
+---
+
+### Background & Analytical Approach
+
+I am a **Data Analyst & Reporting Specialist** with a strong foundation in statistical modeling, time series forecasting, geospatial analysis, and automated reporting. I specialize in turning complex, multi-source operational and economic datasets into reproducible **R** workflows and clear, decision-ready deliverables for stakeholders.
+
+Whether building Monte Carlo risk simulations, forecasting macroeconomic cycles, or engineering spatial data pipelines from raw APIs and web sources, my focus is always on **methodological rigor, clean reproducibility, and executive clarity**.
+
+---
+
+### Core Technical Toolkit
+
+* **Programming & Statistical Computing:** R (`tidyverse`, `ggplot2`, `sf`, `forecast`, `lme4`, `MASS`), SQL, Python
+* **Data Engineering & Wrangling:** Multi-table relational joins, web scraping (`rvest`), API integration (`WDI`), regular expressions (`stringr`), automated KPI pipelines
+* **Modeling & Risk Analytics:** Time series decomposition & ARIMA forecasting, multiple regression & ANCOVA, logistic classification, Monte Carlo scenario simulation
+* **Reporting & Visualization:** Quarto, R Markdown, publication-grade `ggplot2` design, spatial cartography (`rnaturalearth`, `ggrepel`), executive slide & memo deliverables
+
+---
+
+### Resume
+
+[Download Full Resume (PDF)](McKennaThomasGradResume.pdf){.btn .btn-primary target="_blank"}
+
+<iframe src="McKennaThomasGradResume.pdf" width="100%" height="800px" style="border: 1px solid #E2E8F0; border-radius: 10px; margin-top: 1rem;">
+  <p>Your browser does not support inline PDFs. <a href="McKennaThomasGradResume.pdf">Download the PDF instead</a>.</p>
+</iframe>

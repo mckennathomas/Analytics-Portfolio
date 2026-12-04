@@ -1,0 +1,100 @@
+---
+title: "National Infrastructure Risk & Fiscal Sustainability: Tarrodan Dam Protection Program"
+subtitle: "Society of Actuaries (SOA) 2025 Student Research Case Study — L.A.M.E Consulting"
+description: "Designing an actuarial risk-financing framework for 20,806 national dams using Bernoulli multi-year failure simulations, risk-weighted owner premiums, income-tiered national flood insurance, and 10-year fiscal solvency modeling."
+author: "McKenna Thomas, Anezka Reyes, Ellie Watts & Lauren Condie"
+date: "2026-12-03"
+categories: [Risk Analysis]
+image: dam.png
+---
+
+[View Full SOA Actuarial Report (.pdf)](SOA_2025_Dam_Program.pdf){.btn .btn-primary}
+
+## Executive Summary
+
+Aging water infrastructure poses severe systemic fiscal exposure when catastrophic failure liabilities fall entirely on public budgets[cite: 10]. Evaluating a national inventory of **20,806 dams** across Tarrodan's three regions (**Flumevale, Lyndrassia, and Navaldia**), this actuarial study designs and stress-tests the **Dam Protection and Support Program (DPSP)**—a multi-pillar risk-financing framework administered by the newly established **Department of Dam and Flood Insurance (DDFI)**[cite: 10, 13, 14, 24].
+
+Using a 10-year Bernoulli failure simulation incorporating height-dependent reconstruction timelines, unmitigated dam failures are projected to cost between **330B and 412B Qalkoons (Qs) annually**[cite: 10, 16, 23]. To fund these liabilities sustainably while eliminating moral hazard, the program integrates **risk-weighted dam owner premiums** (generating **775.9M Qs** in Year 1), **progressive income-tiered national flood insurance** (generating **324.1B Qs** in Year 1), **earmarked income tax subsidies (7.1%)**, and **purpose-based dam operating revenues**[cite: 12, 13, 14, 15, 21]. Across a 10-year projection horizon, cumulative program inflows exceed expected outflows—building reserves to absorb 95th-percentile catastrophic loss years[cite: 17].
+
+---
+
+## Multi-Pillar Program Architecture
+
+To balance equitable risk-sharing with individual owner accountability, the DPSP combines four structural components[cite: 11]:
+
+### 1. Risk-Weighted Dam Owner Insurance & Mitigation Incentives
+* **Base & Probability-Adjusted Pricing:** Every regulated and unregulated dam is assigned a base premium determined by structural height ($<15\text{m}$, $15\text{–}25\text{m}$, $25\text{–}50\text{m}$, $\ge 50\text{m}$) and hazard class, then scaled by measured failure probability: **$1.0\times$ (Low: $<0.08$)**, **$1.5\times$ (Medium: $0.08\text{–}0.12$)**, and **$2.0\times$ (High: $>0.12$)**[cite: 11, 20].
+* **Maintenance Reduction Credits:** Dam owners who invest in structural rehabilitation earn direct premium reductions—**2.5% per $0.01$ probability decrease** in the Medium tier and **5.0% per $0.02$ decrease** in the High tier—reverting to the base rate once classified as Low risk[cite: 12].
+
+### 2. Progressive National Flood Insurance (Eliminating Adverse Selection)
+Mandatory enrollment across all Tarrodan citizens eliminates adverse selection while progressive discounts tied to national income tax brackets prevent financial exclusion[cite: 13]:
+
+| Household Income Bracket | Share of Population | Insured Citizens | Discount Rate | Net Annual Premium (Qs) | Projected FY2025 Revenue (Qs) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **No Tax Liability** | 25.0% | 23,674,820 | 80% | 1,000 Qs | 22,590,477,099 |
+| **Up to 11,600 Qs** | 20.0% | 18,939,856 | 40% | 3,000 Qs | 54,217,145,038 |
+| **11,601 – 47,150 Qs** | 30.0% | 28,409,784 | 30% | 3,500 Qs | 94,880,003,817 |
+| **47,151 – 100,525 Qs** | 18.0% | 17,045,870 | 20% | 4,000 Qs | 65,060,574,046 |
+| **100,526 – 191,950 Qs** | 4.0% | 3,787,971 | 10% | 4,500 Qs | 16,265,143,511 |
+| **191,951 – 243,725 Qs** | 1.5% | 14,204,892 | 5% | 4,750 Qs | 64,382,859,733 |
+| **243,726 – 609,350 Qs** | 0.5% | 473,496 | 2% | 4,900 Qs | 2,213,866,756 |
+| **Over 609,350 Qs** | 1.0% | 946,993 | 0% | 5,000 Qs | 4,518,095,420 |
+| **Total National Pool** | **100.0%** | **107,483,682** | — | — | **324,128,165,420 Qs** |
+
+### 3. Purpose-Based Regulated Dam Revenue & Fiscal Cushion
+* **Operating Cost Recovery:** Revenue-generating regulated dams offset a fixed share of annual maintenance budgets based on economic function—including **90% for Hydroelectric**, **70% for Recreation**, **65% for Irrigation**, **60% for Navigation**, **50% for Fire/Wildlife Ponds**, and **40% for Water Supply** (while flood/debris prevention dams generate 0%)[cite: 15, 22].
+* **Tax-Funded Catastrophe Cushion:** Earmarking **7.1% of national income tax receipts** (**74.3B Qs** in FY2025) provides a fiscal buffer against severe weather and correlated multi-dam failure years[cite: 15].
+
+---
+
+## Actuarial Simulation Methodology
+
+To project 10-year failure liabilities across all 20,806 dams, our team built a dynamic stochastic simulation in R incorporating three key actuarial mechanisms[cite: 23, 24]:
+
+1. **Maximum-Likelihood Hazard Imputation:** Dams recorded with `"Undetermined"` hazard ratings were classified into `Low`, `High`, or `Significant` tiers by evaluating normal likelihood intersections across empirical failure probability distributions[cite: 23, 24].
+2. **Bernoulli Failure & Offline Repair Windows:** Annual dam failures were simulated via Bernoulli draws (`rbinom`) parameterized by each structure's failure probability[cite: 23, 24]. Upon failure, a dam enters a height-dependent reconstruction window (**1 year** for $<15\text{m}$, **3 years** for $15\text{–}25\text{m}$, **7 years** for $25\text{–}50\text{m}$, and **15 years** for $>50\text{m}$) during which repeat failures are suppressed before returning to service at the average Low-hazard failure rate[cite: 17, 18, 23].
+3. **Total Economic Loss Aggregation:** For each simulated failure, total economic cost sums property damage (`prop`), third-party liability (`liab`), and business interruption losses (`BI`)[cite: 23].
+
+```r
+# Multi-Year Dam Failure & Height-Dependent Repair Window Simulation
+repair_times <- ifelse(clean_data$`Height (m)` < 15, 1,
+                ifelse(clean_data$`Height (m)` < 25, 3,
+                ifelse(clean_data$`Height (m)` < 50, 7, 15)))
+
+for (i in 1:num_years) {
+  for (j in 1:num_dams) {
+    # Suppress new failure draws while dam is undergoing post-failure reconstruction
+    if (i == 1 || sum(failures_matrix[j, max(1, (i - repair_times[j])):(i - 1)]) == 0) {
+      probabilities_matrix[j, i] <- runif(1, min = 0, max = fail_prob[j])
+      failures_matrix[j, i]      <- rbinom(1, 1, probabilities_matrix[j, i])
+    }
+  }
+}
+```
+
+---
+
+## 10-Year Fiscal Solvency & Sustainability Projections
+
+Projecting all program inflows and outflows across a 10-year horizon (2025–2035) using geometric-mean inflation indexing demonstrates that while Year 1 incurs a modest startup deficit during DDFI establishment, the program achieves positive net cash flow from Year 2 onward—accumulating substantial surpluses under expected loss conditions to absorb severe 95th-percentile catastrophe years[cite: 14, 17, 25]:
+
+| Projection Year | Total Program Inflows (Qs) | Expected Outflows (Avg. Failure + Maint.) | Net Surplus / (Deficit) — Expected | Net Balance at 95th-Percentile Stress |
+| :--- | :---: | :---: | :---: | :---: |
+| **Year 1** | 417.07B | 431.71B | **(14.63B)** | (2.33B) |
+| **Year 2** | 434.92B | 405.34B | **+29.58B** | (2.43B) |
+| **Year 3** | 453.67B | 439.85B | **+13.82B** | (2.54B) |
+| **Year 4** | 473.36B | 422.60B | **+50.76B** | (2.65B) |
+| **Year 5** | 494.04B | 429.93B | **+64.11B** | (2.76B) |
+| **Year 6** | 515.77B | 493.01B | **+22.76B** | (2.88B) |
+| **Year 7** | 538.58B | 502.74B | **+35.84B** | (3.01B) |
+| **Year 8** | 562.54B | 474.49B | **+88.05B** | (3.14B) |
+| **Year 9** | 587.71B | 487.49B | **+100.22B** | (3.28B) |
+| **Year 10** | 614.15B | 551.70B | **+62.45B** | (3.43B) |
+
+---
+
+## Governance & Risk Mitigation Takeaways
+
+* **Eliminating Moral Hazard via Oversight:** Pairing risk-adjusted premiums with mandatory annual inspections by the **Department of Dam and Flood Insurance (DDFI)** prevents dam owners from deferring maintenance in reliance on public bailouts[cite: 11, 14, 19].
+* **Macro-Prudential Reserve Accumulation:** Generating **+452.9B Qs** in cumulative expected net surplus over Years 1–10 enables the DDFI to capitalize an emergency catastrophe reserve capable of absorbing extreme 95th-percentile tail events without ad-hoc tax hikes[cite: 17, 25].
+* **Dynamic Climate & Rate Recalibration:** Annual meteorological reviews and Year-3 claims audits allow the DDFI to recalibrate hazard multipliers as climate patterns and structural rehabilitation shift underlying failure probabilities[cite: 14, 19].

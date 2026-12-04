@@ -1,0 +1,272 @@
+---
+title: "Linear Time Series Regression: Trend, Seasonality & Autocorrelation Bias"
+subtitle: "Correcting Standard Error Understatement in Equity Trends (WMT) and Modeling Additive Retail Seasonality"
+description: "Evaluating linear time series regression across two empirical case studies: quantifying a 76.4% OLS standard error bias in weekly Walmart stock prices via AR(1) error modeling, and forecasting 5-year women's clothing retail sales with additive monthly indicators."
+author: "McKenna Thomas"
+date: "2026-12-03"
+categories: [Time Series Analysis]
+execute:
+  warning: false
+  message: false
+---
+
+## Executive Summary
+
+Standard ordinary least squares (OLS) regression assumes independent, identically distributed error terms—an assumption routinely violated by financial and macroeconomic time series. When residuals exhibit positive serial correlation, OLS slope estimates remain unbiased, but estimated standard errors are severely understated, producing artificially narrow confidence intervals and overconfident forecasts.
+
+This project demonstrates deterministic trend and seasonal time series modeling across two empirical applications:
+
+1. **Equity Trend & Autocorrelation Bias (Walmart, WMT):** Modeling weekly adjusted closing prices (2015–2020) shows that ignoring $AR(1)$ residual persistence causes OLS to understate the trend standard error by **76.41%** ($0.0019$ vs. $0.0079$).
+2. **Additive Seasonal Indicator Modeling (U.S. Women's Clothing Retail, NAICS 44812):** Decomposing monthly retail sales (2004–2006) into a linear growth trend ($+\$13.4\text{M/month}$) and $s - 1$ monthly indicator variables isolates recurring seasonal demand spikes relative to a January baseline ($\$2,200\text{M}$) to generate a 5-year forecast.
+
+```{r}
+# Load required packages
+pacman::p_load(
+  plotly,     # Interactive time series visualizations
+  tidyquant,  # Financial market data retrieval
+  tidyverse,  # Data manipulation and visualization
+  tsibble,    # Time series data structures
+  fable,      # Time series regression and ARIMA modeling
+  feasts,     # Autocorrelation diagnostics (ACF/PACF)
+  ggtime,     # Time series plotting helpers
+  readr,      # CSV data import
+  pander,     # Formatted markdown tables
+  patchwork   # Multi-panel plot composition
+)
+```
+
+---
+
+## Part 1: Autocorrelation Bias in Linear Time Trends (Walmart Stock, 2015–2020)
+
+### Data Preparation & Exploratory Price Trajectory
+
+Weekly adjusted closing prices for Walmart (`WMT`) were retrieved from November 1, 2015 through January 1, 2020 and aggregated to calendar-week closing levels:
+
+```{r}
+symbol <- "WMT"
+company <- "Walmart"
+date_start <- "2015-11-01"
+date_end <- "2020-01-01"
+
+stock_df <- tq_get(symbol, from = date_start, to = date_end, get = "stock.prices")
+
+stock_ts <- stock_df |>
+  select(date, adjusted) |>
+  as_tsibble(index = date) |>
+  index_by(week = yearweek(date)) |>
+  summarise(adjusted = last(adjusted))
+
+plot_ly(stock_ts, x = ~week, y = ~adjusted, type = 'scatter', mode = 'lines') |>
+  layout(
+    xaxis = list(title = paste0("Date (", format(ymd(date_start), "%d/%m/%Y"), " to ", format(ymd(date_end), "%d/%m/%Y"), ")")),
+    yaxis = list(title = "Adjusted Closing Price (US$)"),
+    title = paste0("Weekly Closing Price Trajectory: ", company, " (", symbol, ")")
+  )
+```
+
+### Baseline OLS Linear Trend Estimation
+
+A deterministic linear time trend ($x_t = \beta_0 + \beta_1 t + w_t$) was first estimated via OLS to establish baseline slope estimates and nominal 95% confidence intervals:
+
+```{r}
+wmt_ols <- stock_ts |>
+  fabletools::model(ols_trend = TSLM(adjusted ~ trend()))
+
+wmt_ols_table <- wmt_ols |>
+  tidy() |>
+  mutate(
+    conf_low  = estimate - qt(0.975, df = nrow(stock_ts) - 2) * std.error,
+    conf_high = estimate + qt(0.975, df = nrow(stock_ts) - 2) * std.error
+  ) |>
+  select(
+    Term = term,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `t-statistic` = statistic,
+    `p-value` = p.value,
+    `95% CI Lower` = conf_low,
+    `95% CI Upper` = conf_high
+  )
+
+pander(wmt_ols_table, digits = 4, caption = "OLS Linear Time Trend Estimates for Weekly Walmart (WMT) Adjusted Closing Price")
+```
+
+### Residual Serial Correlation Diagnostics
+
+Evaluating the sample autocorrelation (ACF) and partial autocorrelation (PACF) of the OLS residuals tests whether the error series $w_t$ behaves as white noise:
+
+```{r}
+wmt_resid <- wmt_ols |>
+  augment()
+
+p_acf <- wmt_resid |>
+  ACF(.resid, lag_max = 30) |>
+  autoplot() +
+  labs(
+    title = "ACF of OLS Trend Residuals",
+    x = "Lag (Weeks)",
+    y = "Autocorrelation"
+  ) +
+  theme_minimal()
+
+p_pacf <- wmt_resid |>
+  PACF(.resid, lag_max = 30) |>
+  autoplot() +
+  labs(
+    title = "PACF of OLS Trend Residuals",
+    x = "Lag (Weeks)",
+    y = "Partial Autocorrelation"
+  ) +
+  theme_minimal()
+
+p_acf + p_pacf
+```
+
+The sample ACF decays gradually from a high lag-1 correlation, while the PACF exhibits a single prominent spike at lag 1 before cutting off sharply inside the 95% significance bounds at lag 2. This diagnostic signature confirms that the regression errors follow a first-order autoregressive process, **$AR(1)$**.
+
+### Re-Estimation with $AR(1)$ Errors & Bias Quantification
+
+Re-estimating the linear trend model via maximum likelihood with $AR(1)$ disturbances yields valid standard errors and confidence intervals:
+
+```{r}
+wmt_ar1 <- stock_ts |>
+  fabletools::model(ar1 = ARIMA(adjusted ~ trend() + pdq(1, 0, 0) + PDQ(0, 0, 0)))
+
+wmt_ar1_table <- wmt_ar1 |>
+  tidy() |>
+  mutate(
+    conf_low  = estimate - qnorm(0.975) * std.error,
+    conf_high = estimate + qnorm(0.975) * std.error
+  ) |>
+  select(
+    Term = term,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `z-statistic` = statistic,
+    `p-value` = p.value,
+    `95% CI Lower` = conf_low,
+    `95% CI Upper` = conf_high
+  )
+
+pander(wmt_ar1_table, digits = 4, caption = "Linear Trend Model with AR(1) Errors for Weekly Walmart (WMT) Stock Price")
+```
+
+Comparing the two specifications highlights the magnitude of autocorrelation bias:
+
+```{r}
+ols_se <- wmt_ols |>
+  tidy() |>
+  select(term, OLS_Est = estimate, OLS_SE = std.error)
+
+ar1_se <- wmt_ar1 |>
+  tidy() |>
+  filter(term %in% c("intercept", "trend()")) |>
+  select(term, AR1_Est = estimate, AR1_SE = std.error)
+
+se_comparison <- ols_se |>
+  left_join(ar1_se, by = "term") |>
+  mutate(
+    `SE Ratio (AR1 / OLS)` = AR1_SE / OLS_SE,
+    `OLS Bias (% Understated)` = ((OLS_SE - AR1_SE) / AR1_SE) * 100
+  ) |>
+  rename(
+    Term = term,
+    `OLS Estimate` = OLS_Est,
+    `OLS Std. Error` = OLS_SE,
+    `OLS + AR(1) Estimate` = AR1_Est,
+    `OLS + AR(1) Std. Error` = AR1_SE
+  )
+
+pander(
+  se_comparison,
+  digits = 4,
+  caption = "Comparison of Standard Errors: OLS vs. Linear Trend with AR(1) Errors"
+)
+```
+
+* **76.41% Standard Error Understatement:** Accounting for $AR(1)$ persistence increases the trend slope standard error more than fourfold—from $0.0019$ under OLS to $0.0079$ under OLS + $AR(1)$.
+* **Forecasting Implications:** Relying on uncorrected OLS standard errors produces artificially narrow prediction intervals that severely understate out-of-sample price uncertainty.
+
+---
+
+## Part 2: Additive Seasonal Indicator Modeling (Women's Clothing Retail Sales)
+
+### Model Specification & Parameter Estimation
+
+To model deterministic calendar seasonality alongside linear growth, monthly U.S. retail sales for women's clothing stores (NAICS 44812, January 2004 – December 2006) were fitted with an additive regression incorporating $s - 1 = 11$ monthly indicator variables ($S_{i,t}$):
+
+$$x_t = \beta_0 + \beta_1 t + \sum_{i=2}^{12} \alpha_i S_{i,t} + w_t$$
+
+```{r}
+url <- paste0("https://", "raw.githubusercontent.com/byuistats/timeseries/refs/heads/master/data/retail_by_business_type.csv")
+retail <- readr::read_csv(url)
+
+retail_ts <- retail |>
+  mutate(date = yearmonth(month)) |>
+  filter(
+    naics == 44812,
+    date >= yearmonth("2004 Jan"),
+    date <= yearmonth("2006 Dec")
+  ) |>
+  select(date, sales_millions) |>
+  as_tsibble(index = date)
+
+retail_ols <- retail_ts |>
+  fabletools::model(ols_seasonal = TSLM(sales_millions ~ trend() + season()))
+
+retail_seasonal_table <- retail_ols |>
+  tidy() |>
+  filter(str_detect(term, "season\\(\\)")) |>
+  mutate(
+    Month = month.name[as.numeric(str_extract(term, "\\d+"))],
+    `95% CI Lower` = estimate - qt(0.975, df = nrow(retail_ts) - 13) * std.error,
+    `95% CI Upper` = estimate + qt(0.975, df = nrow(retail_ts) - 13) * std.error
+  ) |>
+  select(
+    Term = term,
+    Month,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `t-statistic` = statistic,
+    `p-value` = p.value,
+    `95% CI Lower`,
+    `95% CI Upper`
+  )
+
+pander(
+  retail_seasonal_table,
+  digits = 4,
+  caption = "Monthly Seasonal Indicator Parameter Estimates for Women's Clothing Retail Sales (Reference Month: January)"
+)
+```
+
+### Baseline & Seasonal Interpretation
+
+```{r}
+retail_ols |>
+  tidy() |>
+  filter(term %in% c("(Intercept)", "trend()")) |>
+  pander(digits = 4, caption = "Baseline Intercept and Linear Trend Estimates (NAICS 44812)")
+```
+
+* **Intercept & Reference Baseline:** Because January serves as the omitted reference month, its seasonal indicator coefficient is fixed at $0$, and its baseline sales level is captured directly by the model intercept ($\$2,200.0\text{ million}$ at $t = 0$, or $\$2,213.4\text{ million}$ in January 2004 at $t = 1$).
+* **Seasonal Lift & Secular Growth:** Controlling for the underlying upward trend of $+\$13.4\text{ million}$ per month, every subsequent calendar month exhibits a positive seasonal differential relative to January—confirming January as the annual seasonal trough and December as the peak holiday sales month.
+
+### Five-Year Retail Sales Forecast
+
+Projecting the fitted trend and additive seasonal structure 60 months forward illustrates expected seasonal cycles and 95% prediction intervals:
+
+```{r}
+retail_fc <- retail_ols |>
+  forecast(h = "5 years")
+
+retail_fc |>
+  autoplot(retail_ts, level = 95) +
+  labs(
+    title = "5-Year Forecast of Women's Clothing Retail Sales (OLS Trend + Seasonality)",
+    x = "Date",
+    y = "Retail Sales (Millions of US$)"
+  ) +
+  theme_minimal()
+```

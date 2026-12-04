@@ -1,0 +1,233 @@
+---
+title: "Modeling U.S. Real GDP Business Cycles with ARMA Processes"
+subtitle: "A Comparative Evaluation of Autoregressive and Moving Average Models (1991–2024)"
+description: "Evaluating AR(p), MA(q), and ARMA(p,q) time series models on year-over-year U.S. Real GDP growth to identify the most parsimonious specification for macroeconomic business cycles."
+author: "McKenna Thomas"
+date: "2026-12-03"
+categories: [Time Series Analysis]
+execute:
+  warning: false
+  message: false
+---
+
+## Executive Summary
+
+Macroeconomic business cycles—alternating phases of economic expansion, peak, contraction, and trough—drive monetary policy, corporate investment, and credit risk decisions. Using quarterly U.S. Real GDP data from 1991 Q1 through 2024 Q4, this project evaluates competing stationary stochastic models—$AR(p)$, $MA(q)$, and $ARMA(p,q)$—to capture year-over-year real GDP growth dynamics.
+
+Model comparison across information criteria (AIC, AICc, BIC), parameter significance, and parsimony demonstrates that a **third-order moving average model, $MA(3)$**, outperforms higher-order autoregressive and mixed $ARMA(2,2)$ alternatives, capturing short-term macroeconomic shock persistence without overparameterization or invertibility issues.
+
+```{r}
+# Load required packages
+pacman::p_load(
+  tidyverse,  # Data manipulation and visualization
+  tsibble,    # Time series data structures
+  fable,      # Time series modeling and diagnostics
+  feasts,     # Autocorrelation functions (ACF/PACF)
+  ggtime,     # Time series plotting helpers
+  rio,        # Data import
+  pander,     # Formatted summary tables
+  patchwork   # Multi-panel plot composition
+)
+```
+
+---
+
+## Theoretical Framework: Stationary Process Identification
+
+Before modeling empirical macroeconomic data, theoretical autocorrelation (ACF) and partial autocorrelation (PACF) signatures provide a diagnostic baseline for distinguishing stationary time series structures:
+
+| Diagnostic | $AR(p)$ Process | $MA(q)$ Process | $ARMA(p,q)$ Process |
+| :--- | :--- | :--- | :--- |
+| **ACF** | Tails off gradually | Cuts off sharply after lag $q$ | Tails off gradually |
+| **PACF** | Cuts off sharply after lag $p$ | Tails off gradually | Tails off gradually |
+
+To illustrate mixed-process behavior under controlled conditions, 10,000 observations were simulated from a stationary $ARMA(3,3)$ process with autoregressive coefficients $\phi = (0.5, 0.3, 0.1)$ and moving average coefficients $\theta = (-0.7, -0.5, 0.2)$.
+
+```{r}
+set.seed(123)
+n <- 10000
+ar_coeffs <- c(0.5, 0.3, 0.1)
+ma_coeffs <- c(-0.7, -0.5, 0.2)
+
+arma33_process <- arima.sim(n = n, model = list(ar = ar_coeffs, ma = ma_coeffs), sd = 1)
+arma_33 <- as_tsibble(tibble(Time = 1:n, value = arma33_process), index = Time)
+
+p_sim_acf <- arma_33 |>
+  ACF(value) |>
+  autoplot() +
+  labs(title = "Sample ACF: Simulated ARMA(3, 3)", x = "Lag", y = "ACF")
+
+p_sim_pacf <- arma_33 |>
+  PACF(value) |>
+  autoplot() +
+  labs(title = "Sample PACF: Simulated ARMA(3, 3)", x = "Lag", y = "PACF")
+
+p_sim_acf / p_sim_pacf
+```
+
+As predicted by theory, both the sample ACF and sample PACF of the simulated $ARMA(3,3)$ process decay gradually rather than cutting off abruptly at a single lag, confirming why visual diagnostics must be paired with formal information criteria when evaluating mixed models.
+
+---
+
+## Empirical Analysis: U.S. Real GDP Growth (1991–2024)
+
+### Data Preparation & Business Cycle Dynamics
+
+Quarterly U.S. Real GDP data from FRED were transformed into year-over-year percentage growth rates (`year_over_year`) from 1991 Q1 through 2024 Q4. Expressing output as an annual growth rate removes non-stationary level trends while clearly isolating cyclical contractions—most notably the 2001 recession, the 2008–2009 Great Recession, and the sharp 2020 COVID-19 shock and rebound.
+
+```{r}
+gdp_ts <- readr::read_csv("https://byuistats.github.io/timeseries/data/gdp_fred.csv") |>
+  mutate(year_over_year = gdp_millions / lag(gdp_millions, 4) - 1) |>
+  mutate(quarter = yearquarter(mdy(quarter))) |>
+  filter(quarter >= yearquarter(my("Jan 1990")) & quarter < yearquarter(my("Jan 2025"))) |>
+  na.omit() |>
+  mutate(
+    t = 1:n(),
+    std_t = (t - mean(t)) / sd(t)
+  ) |>
+  as_tsibble(index = quarter)
+
+gdp_ts |>
+  autoplot(year_over_year) +
+  scale_y_continuous(labels = scales::percent_format()) +
+  labs(
+    title = "Year-over-Year Percentage Change in U.S. Real GDP",
+    subtitle = "Quarterly Business Cycle Fluctuations (1991 Q1 – 2024 Q4)",
+    x = "Quarter",
+    y = "YoY Real GDP Growth (%)"
+  )
+```
+
+### Autocorrelation Diagnostics
+
+Examining the empirical ACF and PACF of year-over-year real GDP growth guides candidate model specification:
+
+```{r}
+p_acf <- gdp_ts |>
+  ACF(year_over_year) |>
+  autoplot() +
+  labs(title = "ACF: YoY U.S. Real GDP Growth", x = "Lag (Quarters)", y = "ACF")
+
+p_pacf <- gdp_ts |>
+  PACF(year_over_year) |>
+  autoplot() +
+  labs(title = "PACF: YoY U.S. Real GDP Growth", x = "Lag (Quarters)", y = "PACF")
+
+p_acf / p_pacf
+```
+
+The sample ACF exhibits strong positive autocorrelation across lags 1 through 3 before dropping sharply inside the significance bounds at lag 4, while the PACF displays a decaying, oscillating pattern with recurring spikes. This signature points strongly toward an **$MA(3)$** specification, though higher-order $AR(p)$ and mixed $ARMA(p,q)$ candidates warrant formal testing.
+
+---
+
+## Candidate Model Estimation
+
+### 1. Autoregressive Specifications: $AR(1)$ through $AR(4)$
+
+Four pure autoregressive models ($p = 1, 2, 3, 4$) were estimated via maximum likelihood:
+
+```{r}
+ar_model <- gdp_ts |>
+  fabletools::model(
+    ar_1 = ARIMA(year_over_year ~ 1 + pdq(1, 0, 0) + PDQ(0, 0, 0)),
+    ar_2 = ARIMA(year_over_year ~ 1 + pdq(2, 0, 0) + PDQ(0, 0, 0)),
+    ar_3 = ARIMA(year_over_year ~ 1 + pdq(3, 0, 0) + PDQ(0, 0, 0)),
+    ar_4 = ARIMA(year_over_year ~ 1 + pdq(4, 0, 0) + PDQ(0, 0, 0))
+  )
+
+ar_model |>
+  glance() |>
+  select(.model, sigma2, log_lik, AIC, AICc, BIC) |>
+  arrange(AICc) |>
+  pander::pander()
+
+ar_model |>
+  tidy() |>
+  mutate(sig = p.value < 0.05) |>
+  pander::pander()
+```
+
+Among the pure autoregressive specifications, **$AR(4)$** achieves the lowest AIC, AICc, BIC, and residual variance ($\sigma^2$). However, its second and third lag coefficients ($\phi_2, \phi_3$) are not statistically significant ($p > 0.05$), indicating unnecessary parameter complexity to capture the four-quarter overlap inherent in year-over-year growth rates.
+
+### 2. Moving Average Specifications: $MA(1)$ through $MA(4)$
+
+Next, four moving average models ($q = 1, 2, 3, 4$) were fitted to test whether macroeconomic shocks dissipate after a finite number of quarters:
+
+```{r}
+ma_model <- gdp_ts |>
+  fabletools::model(
+    ma_1 = ARIMA(year_over_year ~ 1 + pdq(0, 0, 1) + PDQ(0, 0, 0)),
+    ma_2 = ARIMA(year_over_year ~ 1 + pdq(0, 0, 2) + PDQ(0, 0, 0)),
+    ma_3 = ARIMA(year_over_year ~ 1 + pdq(0, 0, 3) + PDQ(0, 0, 0)),
+    ma_4 = ARIMA(year_over_year ~ 1 + pdq(0, 0, 4) + PDQ(0, 0, 0))
+  )
+
+ma_model |>
+  glance() |>
+  select(.model, sigma2, log_lik, AIC, AICc, BIC) |>
+  arrange(AICc) |>
+  pander::pander()
+
+ma_model |>
+  tidy() |>
+  mutate(sig = p.value < 0.05) |>
+  pander::pander()
+```
+
+Consistent with the empirical ACF cutoff at lag 3, **$MA(3)$** outperforms all other moving average specifications across every information criterion (AIC, AICc, BIC) and minimizes residual variance. Furthermore, all three moving average terms ($\theta_1, \theta_2, \theta_3$) are statistically significant ($p < 0.05$).
+
+### 3. Mixed Specifications: $ARMA(p,q)$
+
+Finally, mixed $ARMA(p,q)$ candidates—including an exhaustive grid search over $p, q \in \{0, 1, 2, 3\}$—were evaluated:
+
+```{r}
+arma_model <- gdp_ts |>
+  fabletools::model(
+    auto = ARIMA(year_over_year ~ 1 + pdq(0:3, 0, 0:3) + PDQ(0, 0, 0),
+                 stepwise = FALSE, approx = FALSE),
+    a101 = ARIMA(year_over_year ~ 1 + pdq(1, 0, 1) + PDQ(0, 0, 0)),
+    a102 = ARIMA(year_over_year ~ 1 + pdq(1, 0, 2) + PDQ(0, 0, 0)),
+    a201 = ARIMA(year_over_year ~ 1 + pdq(2, 0, 1) + PDQ(0, 0, 0)),
+    a202 = ARIMA(year_over_year ~ 1 + pdq(2, 0, 2) + PDQ(0, 0, 0))
+  )
+
+arma_model |>
+  glance() |>
+  select(.model, sigma2, log_lik, AIC, AICc, BIC) |>
+  arrange(AICc) |>
+  pander::pander()
+
+arma_model |>
+  tidy() |>
+  mutate(sig = p.value < 0.05) |>
+  pander::pander()
+```
+
+While **$ARMA(2,2)$** achieves the best fit among the mixed candidates, its first moving average coefficient ($\theta_1$) is statistically insignificant, and its second moving average parameter approaches the unit boundary ($\theta_2 \approx 1$), signaling a potential invertibility concern.
+
+---
+
+## Final Model Comparison & Conclusion
+
+Comparing the top-performing candidate from each model family confirms the optimal specification for U.S. Real GDP growth:
+
+```{r}
+bind_rows(
+  ar_model |> glance() |> filter(.model == "ar_4"),
+  ma_model |> glance() |> filter(.model == "ma_3"),
+  arma_model |> glance() |> filter(.model == "a202")
+) |>
+  select(.model, sigma2, log_lik, AIC, AICc, BIC) |>
+  mutate(
+    .model = c("AR(4)", "MA(3)", "ARMA(2,2)"),
+    all_sig = c("No", "Yes", "No")
+  ) |>
+  arrange(AICc) |>
+  pander::pander()
+```
+
+### Key Takeaways
+
+* **Optimal Specification — $MA(3)$:** The third-order moving average model achieves the lowest AIC, AICc, and BIC values, the smallest residual variance, and the highest log-likelihood among all evaluated models.
+* **Parameter Efficiency & Stability:** Unlike $AR(4)$ and $ARMA(2,2)$, every estimated parameter in $MA(3)$ is statistically significant, and the specification avoids the near-unit-root invertibility issue observed in $ARMA(2,2)$.
+* **Economic Interpretation:** Because year-over-year GDP growth measures four-quarter overlapping changes, shocks to quarterly output naturally persist across three subsequent quarters before dissipating—aligning theoretical time series structure directly with empirical macroeconomic behavior.

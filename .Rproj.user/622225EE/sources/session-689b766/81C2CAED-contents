@@ -1,0 +1,370 @@
+---
+title: "Time Series Homework: Chapter 5 Lesson 1"
+subtitle: "McKenna Thomas"
+format: 
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+    warning: false
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r, message=FALSE, warning=FALSE}
+
+# Loading R packages
+pacman::p_load(
+  plotly,     # plot_ly interactive plot
+  tidyquant,  # tq_get(), stock data
+)
+
+# Loading R packages
+pacman::p_load(
+  tidyverse,  # ggplot, mutate(), cleaning...
+  tsibble,    # as_tsibble()
+  fable,      # model(...), forecast(), tidy(), glance()...
+  feasts,     # ACF(), PACF()
+  ggtime,     # autoplot() for tsibbles
+  rio,        # import()
+  pander,     # pander() markdown tables
+  patchwork   # + and / for ggplots
+)
+```
+
+## Data
+
+```{r, message=FALSE, warning=FALSE}
+## Selected Walmart Stock Price
+
+# Set symbol and date range
+symbol <- "WMT"
+company <- "Walmart"
+date_start <- "2015-11-01"
+date_end <- "2020-01-01"
+
+# Fetch stock prices (can be used to get new data)
+stock_df <- tq_get(symbol, from = date_start, to = date_end, get = "stock.prices")
+
+# Transform data into tsibble
+stock_ts <- stock_df |>
+  select(date, adjusted) |> 
+  as_tsibble(index = date) |> 
+  index_by(week = yearweek(date)) |>     # Group by calendar week
+  summarise(adjusted = last(adjusted))   # Take the last available price (end of week close)
+
+# Visualization
+plot_ly(stock_ts, x = ~week, y = ~adjusted, type = 'scatter', mode = 'lines') |>
+  layout(
+    xaxis = list(title = paste0("date (", format(ymd(date_start), "%d/%m/%Y"), " to ", format(ymd(date_end), "%d/%m/%Y"), ")" ) ),
+    yaxis = list(title = "Closing Price (US$)"),
+    title = paste0("Time Plot of ", symbol, " Daily Closing Price")
+  )
+```
+
+## Questions
+
+### Question 1 - Key Definitions (10 points)
+
+Answer the prompt to the learning outcome below. Include any mathematical expressions or illustrations that may accompany the definitions and ideas if available.
+
+::: {.callout-note title="Answer" icon="false"}
+-   **Define a linear time series model** A linear time series model expresses the observed value of a time series $x_t$ at time $t$ as a linear combination of deterministic predictor variables and/or past observations and random error terms:
+    $$x_t = \beta_0 + \beta_1 t + \beta_2 t^2 + \dots + \beta_m t^m + \text{seasonal terms} + w_t$$
+    where $\beta_0, \beta_1, \dots, \beta_m$ are unknown regression parameters and $w_t$ represents the random error (residual) series.
+    
+-   **Represent seasonal factors in a regression model using indicator variables** For a time series with seasonal period $s$, seasonal effects are modeled using $s - 1$ binary indicator (dummy) variables $S_{i,t}$ 
+    $$x_t = \beta_0 + \text{trend} + \sum_{i=1}^{s-1} \alpha_i S_{i,t} + w_t$$
+
+
+-   **State how to remove a polynomial trend of order m** 
+    1. **Regression Detrending:** Fit a polynomial regression model of degree $m$ against time $t$, $\hat{x}_t = \hat{\beta}_0 + \hat{\beta}_1 t + \dots + \hat{\beta}_m t^m$, and subtract the fitted trend to obtain the detrended residual series $z_t = x_t - \hat{x}_t$.
+ OR:
+    2. **Differencing:** Apply the difference operator $\nabla x_t = x_t - x_{t-1}$ repeatedly $m$ times ($\nabla^m x_t$), which reduces a polynomial of degree $m$ to a constant.
+:::
+
+### Question 2 - Linear Models: Time Trends (55 points)
+
+The first data set you imported contains the historical Walmart stock prices. The dates were "carefully" selected for this exercise, so the estimates you obtain might not be particularly useful in general. That said, we well use them to show the AR estimation procedure to correct for autocorrelation bias in OLS standard errors.
+
+##### a) Use OLS to estimate a linear model with a linear time trend for the Walmart stock price time series. Please report your estimates and a 95% confidence interval in a professionally formatted table.
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+
+wmt_ols <- stock_ts |>
+  fabletools::model(ols_trend = TSLM(adjusted ~ trend()))
+
+wmt_ols_table <- wmt_ols |>
+  tidy() |>
+  mutate(
+    conf_low  = estimate - qt(0.975, df = nrow(stock_ts) - 2) * std.error,
+    conf_high = estimate + qt(0.975, df = nrow(stock_ts) - 2) * std.error
+  ) |>
+  select(
+    Term = term,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `t-statistic` = statistic,
+    `p-value` = p.value,
+    `95% CI Lower` = conf_low,
+    `95% CI Upper` = conf_high
+  )
+
+pander(wmt_ols_table, digits = 4, caption = "OLS Linear Time Trend Estimates for Weekly Walmart (WMT) Adjusted Closing Price")
+
+```
+:::
+
+Now, please analyze the model residuals to determine whether there is autocorrelation. If there is autocorrelation, fit the residuals to an AR(p) random process.
+
+##### b) Please plot a correlogram and partial correlogram of the model residual.
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+
+# getting resids from OLS model
+wmt_resid <- wmt_ols |>
+  augment()
+
+p_acf <- wmt_resid |>
+  ACF(.resid, lag_max = 30) |>
+  autoplot() +
+  labs(
+    title = "ACF of OLS Trend Residuals",
+    x = "Lag (Weeks)",
+    y = "Autocorrelation"
+  ) +
+  theme_minimal()
+
+p_pacf <- wmt_resid |>
+  PACF(.resid, lag_max = 30) |>
+  autoplot() +
+  labs(
+    title = "PACF of OLS Trend Residuals",
+    x = "Lag (Weeks)",
+    y = "Partial Autocorrelation"
+  ) +
+  theme_minimal()
+
+p_acf + p_pacf
+
+```
+:::
+
+##### c) Fit another linear regression model using an AR(p) process for the residuals. How did you choose the order p?
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+
+#AR(1)
+wmt_ar1 <- stock_ts |>
+  fabletools::model(ar1 = ARIMA(adjusted ~ trend() + pdq(1, 0, 0) + PDQ(0, 0, 0)))
+
+wmt_ar1_table <- wmt_ar1 |>
+  tidy() |>
+  mutate(
+    conf_low  = estimate - qnorm(0.975) * std.error,
+    conf_high = estimate + qnorm(0.975) * std.error
+  ) |>
+  select(
+    Term = term,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `z-statistic` = statistic,
+    `p-value` = p.value,
+    `95% CI Lower` = conf_low,
+    `95% CI Upper` = conf_high
+  )
+
+pander(wmt_ar1_table, digits = 4, caption = "Linear Trend Model with AR(1) Errors for Weekly Walmart (WMT) Stock Price")
+
+```
+
+Based on the plots (ACF + PACF), I chose an AR(1) process for the residuals. The ACF decays gradually from a high lag-1 correlation, while the PACF has a single large spike at lag 1 and cuts off immediately inside the significance bounds at lag 2. This sharp cutoff after lag 1 indicates an AR(1) structure
+:::
+
+##### d) Please compare the standard errors from OLS against OLS + AR in a professionally formatted table. What is the size of the autocorrelation bias? What are it's implications for forecasting?
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+
+# getting OLS st error
+ols_se <- wmt_ols |>
+  tidy() |>
+  select(term, OLS_Est = estimate, OLS_SE = std.error)
+
+ar1_se <- wmt_ar1 |>
+  tidy() |>
+  filter(term %in% c("intercept", "trend()")) |>
+  select(term, AR1_Est = estimate, AR1_SE = std.error)
+
+se_comparison <- ols_se |>
+  left_join(ar1_se, by = "term") |>
+  mutate(
+    `SE Ratio (AR1 / OLS)` = AR1_SE / OLS_SE,
+    `OLS Bias (% Understated)` = ((OLS_SE - AR1_SE) / AR1_SE) * 100
+  ) |>
+  rename(
+    Term = term,
+    `OLS Estimate` = OLS_Est,
+    `OLS Std. Error` = OLS_SE,
+    `OLS + AR(1) Estimate` = AR1_Est,
+    `OLS + AR(1) Std. Error` = AR1_SE
+  )
+
+pander(
+  se_comparison,
+  digits = 4,
+  caption = "Comparison of Standard Errors: OLS vs. Linear Trend with AR(1) Errors"
+)
+
+```
+
+The OLS + AR(1) standard error ($0.007944$) is much larger than the OLS standard error ($0.001874$), meaning OLS understates the true standard error by 76.41%. This means that for forecasting using biased OLS makes the forecast prediction intervals super tight and overly confident when it really shouldn't be.
+:::
+
+### Question 3 - Linear model with additive seasonal indicator variables (40 points)
+
+::: {.callout-tip title="Note"}
+The data for this question has a highly selective time range that is not representative of the series as a whole. It is purely to get a clean mapping to a linear model with seasonal indicators.
+:::
+
+```{r}
+
+retail <- rio::import("https://raw.githubusercontent.com/byuistats/timeseries/refs/heads/master/data/retail_by_business_type.csv")
+
+retail_ts <- retail |> 
+  mutate(date = yearmonth(month)) |> 
+  filter(
+    naics == 44812, # women's clothing sales code
+    date >= yearmonth("2004 Jan"),
+    date <= yearmonth("2006 Dec")
+  ) |>
+  select(date, sales_millions) |>
+  as_tsibble(index = date)
+
+```
+
+##### a) Use OLS to estimate a linear model with linear trend and additive seasonal indicator variables of the Women's Clothing Retail Sales data set. Please report the estimates for the monthly seasonal indicator variables in a professionally formatted table. (See an example [HERE](https://byuistats.github.io/timeseries/chapter_5_lesson_1.html#tbl-chocolateParameterEstIndicator))
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+
+retail_ols <- retail_ts |>
+  fabletools::model(ols_seasonal = TSLM(sales_millions ~ trend() + season()))
+
+retail_seasonal_table <- retail_ols |>
+  tidy() |>
+  filter(str_detect(term, "season\\(\\)")) |>
+  mutate(
+    Month = month.name[as.numeric(str_extract(term, "\\d+"))],
+    `95% CI Lower` = estimate - qt(0.975, df = nrow(retail_ts) - 13) * std.error,
+    `95% CI Upper` = estimate + qt(0.975, df = nrow(retail_ts) - 13) * std.error
+  ) |>
+  select(
+    Term = term,
+    Month,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `t-statistic` = statistic,
+    `p-value` = p.value,
+    `95% CI Lower`,
+    `95% CI Upper`
+  )
+
+pander(
+  retail_seasonal_table,
+  digits = 4,
+  caption = "Monthly Seasonal Indicator Parameter Estimates for Women's Clothing Retail Sales (Reference Month: January)"
+)
+
+```
+:::
+
+##### b) Please interpret the coefficient you estimated for the month of January
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+# Janury was my reference soi will have to extract my estimate
+retail_ols |> tidy() |> filter(term %in% c("(Intercept)", "trend()"))
+```
+
+Because January is the omitted reference month, its seasonal indicator coefficient is $0$ and its baseline level is captured by the (Intercept) of $2,200 million, representing projected baseline January sales at $t = 0$ (or $\$2,213.4\text{ million}$ in January 2004 at $t = 1$). Every other monthly coefficient measures average sales relative to January after accounting for the $13.4 million/month upward trend, and since all other monthly estimates are positive, January has the lowest average seasonal sales of the year.
+:::
+
+##### c) Suppose that instead of estimating a model with an intercept of zero, you let the model estimate an intercept. What would be the interpretation of the intercept estimate? 
+
+::: {.callout-note title="Answer" icon="false"}
+When the model estimates an intercept, the intercept represents the estimated baseline sales for the omitted reference month at time $t = 0$. All other monthly coefficients then measure how much higher or lower sales are in those months compared to January.
+:::
+
+##### d) Please make a five year forecast using the model you estimated in Part a. Use 95% confidence bands.
+
+::: {.callout-note title="Answer" icon="false"}
+```{r}
+
+retail_fc <- retail_ols |>
+  forecast(h = "5 years")
+
+retail_fc |>
+  autoplot(retail_ts, level = 95) +
+  labs(
+    title = "5-Year Forecast of Women's Clothing Retail Sales (OLS Trend + Seasonality)",
+    x = "Date",
+    y = "Retail Sales (Millions of US$)"
+  ) +
+  theme_minimal()
+
+```
+:::
+
+### Rubric
+
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 1: Definitions**                                | The student correctly defined each of the terms and included mathematical expressions or illustration if available in the text or the Time Series Notebook                                                                                                         | The student did not provide a correct definition for one or more of the terms.                                                                                                                    |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 2a: OLS linear trend**                          | Students estimate the linear model using OLS and provide well-commented code. Results are presented clearly in a professionally formatted table.                                                                                                                   | Students struggle to estimate the linear model using OLS or provide poorly commented code. Results may be unclear or inaccurately presented in the table format.                                  |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (5)**                                                                                                                                                                                                                                                    | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 2b: Autocorrelation plots**                     | Students create clear plots with appropriate labeling and provide well-commented code.                                                                                                                                                                             | Plots have insufficient clarity, labeling, or code comments, hindering the analysis of autocorrelation.                                                                                           |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 2c: Residual AR(p) modeling**                   | Students fit residuals appropriately, selecting order based on correlogram and partial correlogram. They also include statistical evidence using R statistical tests of AR(p) model fit. They provide well-commented code and present their results clearly        | Submissions struggle to fit residuals or select the order of autoregressive model using plots and statistical evidence                                                                            |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (15)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 2d: Linear trend AR(p) errors**             | Students accurately estimate the linear model using using their results in part c. Results are presented clearly in a professionally formatted table that includes a comparison of the OLS and OLS + AR point estimates, standard errors, and confidence intervals. | Submissions don't implement the OLS + AR correctly. Students don't display the results professionally, or they don't include a comparison to OLS results.                                    |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (15)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 2e: Autocorrelation Bias**                      | Students provide clear analysis of autocorrelation bias and its forecasting implications. They point out the connection between standard errors and forecasting confidence bands.                                                                                  | Students may provide incomplete or inaccurate analysis of autocorrelation bias or its forecasting implications, lacking clarity or depth in discussion of its importance.                         |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 3a: OLS additive seasonal indicator variables** | Students accurately estimate the linear model using OLS, including seasonal indicator variables, and provide well-commented code. Results are presented clearly in a professionally formatted table.                                                               | Students struggle to estimate the linear model using OLS or provide poorly commented code. Results may be unclear or inaccurately presented in the table format.                                  |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 3b: Coefficient interpretation**                | Students provide a correct interpretation of the coefficient for January (including the correct units). and relate to the effect on the Women's Clothing Retail Sales.                                                                                             | Interpretation of the coefficient for January is incomplete, inaccurate, or unclear, lacking a direct connection to its effect on the Women's Clothing Retail Sales.                              |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 3c: Perfect Colinearity**                       | Students provide a clear interpretation of the intercept estimate in the context of the Women's Clothing Retail Sales data, considering how it relates to the additive seasonal indicator variables                                                                | Interpretation of the intercept estimate may be incomplete, inaccurate, or unclear. It doesn't make clear the perfect colinearity problem and the correct interpretation of the dropped variable. |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                 | **Mastery (10)**                                                                                                                                                                                                                                                   | **Incomplete (0)**                                                                                                                                                                                |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| #### **Question 4d: Forecast**                                  | Students accurately make the five-year forecast using the estimated model, including 95% confidence bands in their plot.                                                                                                                                           | Students encounter difficulties in making the five-year forecast or don't include the forecast plot. Code may be poorly commented or the inclusion of confidence bands may be omitted.\           |
+|                                                                 |                                                                                                                                                                                                                                                                    | \                                                                                                                                                                                                 |
+|                                                                 |                                                                                                                                                                                                                                                                    | \                                                                                                                                                                                                 |
+|                                                                 |                                                                                                                                                                                                                                                                    | \                                                                                                                                                                                                 |
+|                                                                 |                                                                                                                                                                                                                                                                    | \                                                                                                                                                                                                 |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| **Total Points**                                                | **105**                                                                                                                                                                                                                                                            |                                                                                                                                                                                                   |
++-----------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
