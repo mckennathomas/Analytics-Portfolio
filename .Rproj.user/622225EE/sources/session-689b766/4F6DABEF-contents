@@ -40,5 +40,5 @@ Multiple regression, ANCOVA, and interaction testing to isolate key drivers whil
 ------------------------------------------------------------------------
 
 ::: {style="text-align: center; margin-top: 1.5rem; margin-bottom: 1rem; display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;"}
-[{{< bi file-earmark-person >}} Resume](McKennaThomasGradResume.pdf){.btn .btn-outline-primary target="_blank"} [{{< bi linkedin >}} LinkedIn](https://linkedin.com/in/mckennathomas7){.btn .btn-outline-primary target="_blank"} [{{< bi folder2-open >}} View Projects](projects.qmd){.btn .btn-outline-primary}
+[{{< bi file-earmark-person >}} Resume](McKennaThomasGradResume.pdf){.btn .btn-outline-primary target="_blank"} [{{< bi linkedin >}} LinkedIn](https://linkedin.com/in/mckennathomas7){.btn .btn-outline-primary target="_blank"} [{{< bi folder2-open >}} View Projects]([https://mckennathomas.github.io/Analytics-Portfolio/projects.html](https://mckennathomas.github.io/Analytics-Portfolio/projects.html)){.btn .btn-outline-primary}
 :::
