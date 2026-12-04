@@ -1,11 +1,23 @@
 ---
 title: "McKenna Thomas"
 subtitle: "Data Analyst & Reporting Specialist | Statistical Modeling, Time Series & BI"
+about:
+  template: jolla
+  links:
+    - icon: file-earmark-person
+      text: Resume
+      href: https://mckennathomas.github.io/Analytics-Portfolio/McKennaThomasGradResume.pdf
+      target: _blank
+    - icon: linkedin
+      text: LinkedIn
+      href: https://linkedin.com/in/mckennathomas7
+      target: _blank
+    - icon: folder2-open
+      text: View Projects
+      href: https://mckennathomas.github.io/Analytics-Portfolio/projects.html
 ---
 
-::: {style="text-align: center; max-width: 780px; margin: 0 auto 1.5rem auto;"}
 I turn raw operational, financial, and economic data into clear statistical insights and decision-ready reports. My work combines rigorous statistical modeling in **R** with clean data engineering, geospatial mapping, and executive-focused reporting across **Time Series Analysis**, **Risk Analysis**, **Data Wrangling**, **Data Visualization**, and **Regression**.
-:::
 
 ------------------------------------------------------------------------
 
@@ -36,9 +48,3 @@ Multi-source API/web scraping pipelines, spatial cartography, and publication-gr
 Multiple regression, ANCOVA, and interaction testing to isolate key drivers while controlling for baseline covariates.
 :::
 :::::::
-
-------------------------------------------------------------------------
-
-::: {style="text-align: center; margin-top: 1.5rem; margin-bottom: 1rem; display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;"}
-[<i class="bi bi-file-earmark-person"></i> Resume](https://mckennathomas.github.io/Analytics-Portfolio/McKennaThomasGradResume.pdf){.btn .btn-outline-primary style="border-radius: 6px; padding: 0.45rem 1rem;" target="_blank"} [<i class="bi bi-linkedin"></i> LinkedIn](https://linkedin.com/in/mckennathomas7){.btn .btn-outline-primary style="border-radius: 6px; padding: 0.45rem 1rem;" target="_blank"} [<i class="bi bi-folder2-open"></i> View Projects](https://mckennathomas.github.io/Analytics-Portfolio/projects.html){.btn .btn-outline-primary style="border-radius: 6px; padding: 0.45rem 1rem;"}
-:::

@@ -3,7 +3,7 @@
     "path": "~/Downloads/Analytics-Portfolio/index.qmd",
     "project_path": "index.qmd",
     "type": "quarto_markdown",
-    "hash": "462169293",
+    "hash": "0",
     "contents": "",
     "dirty": false,
     "created": 1796348829247.0,
@@ -16,16 +16,16 @@
         "Source": "Source",
         "docOutlineVisible": "1",
         "rmdVisualCollapsedChunks": "",
-        "rmdVisualModeLocation": "1242:0",
+        "rmdVisualModeLocation": "152:0",
         "cursorPosition": "0,0",
         "scrollLine": "32"
     },
     "folds": "",
-    "lastKnownWriteTime": 1796352977,
+    "lastKnownWriteTime": 1796353227,
     "encoding": "UTF-8",
     "collab_server": "",
     "source_window": "",
-    "last_content_update": 1796352977960,
+    "last_content_update": 1796353227137,
     "read_only": false,
     "read_only_alternatives": []
 }
