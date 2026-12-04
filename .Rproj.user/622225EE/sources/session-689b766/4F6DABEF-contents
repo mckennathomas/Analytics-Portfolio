@@ -1,22 +1,11 @@
 ---
 title: "McKenna Thomas"
 subtitle: "Data Analyst & Reporting Specialist | Statistical Modeling, Time Series & BI"
-about:
-  template: jolla
-  links:
-    - icon: file-earmark-person
-      text: Resume
-      href: https://mckennathomas.github.io/Analytics-Portfolio/McKennaThomasGradResume.pdf
-      target: _blank
-    - icon: linkedin
-      text: LinkedIn
-      href: https://linkedin.com/in/mckennathomas7
-    - icon: folder2-open
-      text: View Projects
-      href: projects.qmd
 ---
 
+::: {style="text-align: center; max-width: 780px; margin: 0 auto 1.5rem auto;"}
 I turn raw operational, financial, and economic data into clear statistical insights and decision-ready reports. My work combines rigorous statistical modeling in **R** with clean data engineering, geospatial mapping, and executive-focused reporting across **Time Series Analysis**, **Risk Analysis**, **Data Wrangling**, **Data Visualization**, and **Regression**.
+:::
 
 ------------------------------------------------------------------------
 
@@ -47,3 +36,9 @@ Multi-source API/web scraping pipelines, spatial cartography, and publication-gr
 Multiple regression, ANCOVA, and interaction testing to isolate key drivers while controlling for baseline covariates.
 :::
 :::::::
+
+------------------------------------------------------------------------
+
+::: {style="text-align: center; margin-top: 1.5rem; margin-bottom: 1rem; display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;"}
+[{{< bi file-earmark-person >}} Resume](McKennaThomasGradResume.pdf){.btn .btn-outline-primary target="_blank"} [{{< bi linkedin >}} LinkedIn](https://linkedin.com/in/mckennathomas7){.btn .btn-outline-primary target="_blank"} [{{< bi folder2-open >}} View Projects](projects.qmd){.btn .btn-outline-primary}
+:::
