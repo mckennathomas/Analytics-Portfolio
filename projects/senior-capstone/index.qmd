@@ -1,31 +1,794 @@
 ---
-title: "Senior Capstone: Predictive Classification with Logistic Regression"
-subtitle: "In-Progress Research Project — Methodology, Data Pipeline & Expected Deliverables"
-description: "Senior capstone project applying binary/multinomial logistic regression, feature selection, and ROC-AUC threshold optimization to model event probabilities. Full results forthcoming."
+title: "Predicting Credit Card Default Risk with Logistic Regression"
+subtitle: "AIC Backward Selection, Probability Calibration, and Cost-Sensitive Threshold Optimization"
+description: "Developing a calibrated multiple logistic regression model (AUC = 0.7749) with behavioral trajectory features, predictor centering, and asymmetric classification threshold tuning (0.25 vs. 0.50) to capture 58.9% of defaults across 30,000 borrowers."
 author: "McKenna Thomas"
-date: "2026-12-03"
-categories: [Regression]
+date: "2026-12-05"
+categories: [Regression, Risk Analysis]
+execute:
+  warning: false
+  message: false
 ---
 
-::: {.callout-note appearance="simple" icon="false"}
-**Project Status: In Progress (Senior Capstone)**  
-Data engineering and exploratory modeling are currently underway. Full R code, model diagnostics, confusion matrices, and final findings will be published upon project completion.
-:::
+## Executive Summary & Introduction
 
-## Project Overview
+Credit card default represents a substantial financial risk for lending institutions, where failing to identify high-risk borrowers leads directly to charged-off principal balances. Using the UCI Credit Card Default dataset ($N = 30,000$ cardholders), this analysis develops and validates a multiple logistic regression model to estimate the probability that a borrower will default in the following month (October 2005) based on six months of historical repayment behavior, credit limits, credit utilization trends, payment amounts, and demographic characteristics.
 
-This senior capstone investigates how key behavioral, operational, and demographic predictors influence binary classification outcomes using **multiple logistic regression**. Rather than predicting a continuous dollar value, the model estimates calibrated event probabilities via the logit link function:
+Through iterative feature engineering, log-transformations, predictor centering, and AIC-based backward selection, our final model (**Model 26b**) achieves strong out-of-sample discrimination (**AUC = 0.7749**) and probability calibration across all risk deciles. Furthermore, by adjusting the classification probability threshold from the standard **0.50** to **0.25**, the model increases default detection sensitivity from **37.75% to 58.91%**—capturing **273 additional defaults** in the 6,000-borrower test set and aligning classification decisions with the asymmetric financial costs of consumer lending.
 
-$$\log\left(\frac{P(Y = 1 \mid \mathbf{X})}{1 - P(Y = 1 \mid \mathbf{X})}\right) = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \dots + \beta_p X_p$$
+```{r}
+#| label: setup
+library(tidyverse)
+library(readxl)
+library(pander)
+library(car)
+library(pROC)
+library(patchwork)
 
-## Planned Analytical Workflow
+# Download and load dataset
+if (!file.exists("credit_data.xls")) {
+  url <- "https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip"
+  download.file(url, "credit_data.zip", mode = "wb", method = "curl")
+  unzip("credit_data.zip")
+  file.rename("default of credit card clients.xls", "credit_data.xls")
+}
 
-* **Data Engineering & Preprocessing:** Cleaning raw records, addressing class imbalance, encoding categorical predictors, and partitioning data into stratified training and validation splits.
-* **Model Specification & Feature Selection:** Fitting baseline and regularized logistic regression specifications, evaluating multicollinearity (VIF), and interpreting odds ratios ($e^{\beta_j}$).
-* **Classification Performance & Calibration:** Assessing out-of-sample discrimination using ROC curves, AUC, precision-recall trade-offs, and optimal probability threshold selection.
+credit <- read_excel("credit_data.xls", skip = 1) |>
+  rename(default = `default payment next month`)
 
-## Upcoming Deliverables
+```
 
-* Reproducible R modeling pipeline (`tidyverse`, `broom`, `pROC`, `car`)
-* Odds-ratio summary tables with 95% confidence intervals
-* Validation confusion matrix and probability calibration plots
+## Exploratory Data Analysis
+
+Before constructing the regression model, we examine key behavioral and financial variables to understand how borrower risk varies across repayment history, credit limits, utilization, and demographics.
+
+#### Repayment History (PAY_0 and Multi-Month Delays)
+
+In the dataset, monthly repayment status codes represent the borrower's payment standing: -2 indicates no consumption/no bill, -1 indicates paid in full, 0 indicates revolving credit with no recorded delay, and 1 through 8 represent one to eight months of payment delay.
+
+```{r}
+
+#| label: eda-repayment
+credit |>
+  group_by(PAY_0) |>
+  summarise(
+    Borrowers = n(),
+    Defaults = sum(default),
+    `Default Rate (%)` = round(mean(default) * 100, 2),
+    .groups = "drop"
+  ) |>
+  pander(caption = "October Default Rate by September Repayment Status")
+
+credit <- credit |>
+  mutate(
+    months_late = rowSums(
+      across(c(PAY_0, PAY_2, PAY_3, PAY_4, PAY_5, PAY_6), ~ .x >= 1)
+    )
+  )
+
+p_pay0 <- credit |>
+  group_by(PAY_0) |>
+  summarise(n = n(), default_rate = mean(default) * 100, .groups = "drop") |>
+  ggplot(aes(x = factor(PAY_0), y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = paste0("n=", n)), vjust = -0.4, size = 2.8) +
+  labs(
+    title = "Default Rate by September Status",
+    x = "September Repayment Status (PAY_0)",
+    y = "Default Rate (%)"
+  ) +
+  coord_cartesian(ylim = c(0, 90)) +
+  theme_minimal()
+
+p_late <- credit |>
+  group_by(months_late) |>
+  summarise(n = n(), default_rate = mean(default) * 100, .groups = "drop") |>
+  ggplot(aes(x = factor(months_late), y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = paste0("n=", n)), vjust = -0.4, size = 2.8) +
+  labs(
+    title = "Default Rate by Total Months Late",
+    x = "Months with Payment Delays (Apr–Sep)",
+    y = "Default Rate (%)"
+  ) +
+  coord_cartesian(ylim = c(0, 80)) +
+  theme_minimal()
+
+p_pay0 + p_late
+
+```
+
+Both recent repayment status (PAY_0) and cumulative delinquency (months_late) exhibit sharp, monotonic increases in default risk. Borrowers who were two or more months behind in September defaulted at rates exceeding 50% to 75%, whereas borrowers with zero late months across the six-month window defaulted at roughly 11.7%.
+
+#### Credit Limit & Credit Utilization
+
+```{r}
+
+#| label: eda-credit-util
+credit <- credit |>
+  mutate(utilization = BILL_AMT1 / LIMIT_BAL)
+
+p_limit <- credit |>
+  mutate(
+    credit_group = cut(
+      LIMIT_BAL,
+      breaks = c(0, 50000, 100000, 200000, 300000, 500000, Inf),
+      labels = c("0-50k", "50-100k", "100-200k", "200-300k", "300-500k", "500k+")
+    )
+  ) |>
+  group_by(credit_group) |>
+  summarise(borrowers = n(), default_rate = mean(default) * 100, .groups = "drop") |>
+  ggplot(aes(x = credit_group, y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = paste0("n=", borrowers)), vjust = -0.4, size = 2.8) +
+  labs(
+    title = "Default Rate by Credit Limit",
+    x = "Credit Limit (NTD)",
+    y = "Default Rate (%)"
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+
+p_util <- credit |>
+  mutate(
+    utilization_group = cut(
+      utilization,
+      breaks = c(-Inf, 0, 0.25, 0.50, 0.75, 1, Inf),
+      labels = c("≤ 0%", "0-25%", "25-50%", "50-75%", "75-100%", "> 100%")
+    )
+  ) |>
+  group_by(utilization_group) |>
+  summarise(borrowers = n(), default_rate = mean(default) * 100, .groups = "drop") |>
+  ggplot(aes(x = utilization_group, y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = paste0("n=", borrowers)), vjust = -0.4, size = 2.8) +
+  labs(
+    title = "Default Rate by Utilization",
+    x = "September Credit Utilization",
+    y = "Default Rate (%)"
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+
+p_limit + p_util
+
+```
+
+Default rates decline substantially as credit limits increase—falling from over 31% among borrowers with limits under 50,000 NTD to roughly 11% for limits above 500,000 NTD—reflecting stricter underwriting on higher-limit accounts. Conversely, default rates rise steadily as September credit utilization increases past 25%, while zero or negative utilization accounts exhibit slightly elevated default rates due to inactive or credit-adjusted accounts.
+
+## Model Selection Methodology
+
+To prevent data leakage and rigorously evaluate generalization performance, the dataset was partitioned into an 80% training set ($n = 24,000$) and a 20% independent testing set ($n = 6,000$) prior to parameter estimation.
+
+```{r}
+
+#| label: base behavioral and financial features
+
+# Keep EDUCATION and MARRIAGE numeric before case_when()
+credit_model <- credit |>
+  mutate(
+    limit_100k = LIMIT_BAL / 100000,
+    utilization = BILL_AMT1 / LIMIT_BAL,
+    utilization2 = BILL_AMT2 / LIMIT_BAL,
+    utilization3 = BILL_AMT3 / LIMIT_BAL,
+    utilization4 = BILL_AMT4 / LIMIT_BAL,
+    utilization5 = BILL_AMT5 / LIMIT_BAL,
+    utilization6 = BILL_AMT6 / LIMIT_BAL,
+    months_late = rowSums(
+      across(c(PAY_0, PAY_2, PAY_3, PAY_4, PAY_5, PAY_6), ~ .x >= 1)
+    ),
+    repayment_status = factor(PAY_0),
+    payment_10k  = PAY_AMT1 / 10000,
+    payment2_10k = PAY_AMT2 / 10000,
+    payment3_10k = PAY_AMT3 / 10000,
+    payment4_10k = PAY_AMT4 / 10000,
+    payment5_10k = PAY_AMT5 / 10000,
+    payment6_10k = PAY_AMT6 / 10000,
+    sex = factor(SEX, levels = c(2, 1), labels = c("Female", "Male"))
+  ) |>
+  rowwise() |>
+  mutate(
+    utilization_slope = coef(
+      lm(c(utilization6, utilization5, utilization4,
+           utilization3, utilization2, utilization) ~ c(1, 2, 3, 4, 5, 6))
+    )[2]
+  ) |>
+  ungroup()
+
+set.seed(123)
+train_index <- sample(seq_len(nrow(credit_model)), size = 0.8 * nrow(credit_model))
+
+train_data <- credit_model[train_index, ]
+test_data  <- credit_model[-train_index, ]
+
+prep_categories <- function(df, ref_df = NULL) {
+  df <- df |>
+    mutate(
+      repayment_group = case_when(
+        as.numeric(as.character(repayment_status)) >= 4 ~ "4+",
+        TRUE ~ as.character(repayment_status)
+      ),
+      education_group = case_when(
+        EDUCATION == 1 ~ "Graduate School",
+        EDUCATION == 2 ~ "University",
+        EDUCATION == 3 ~ "High School",
+        TRUE ~ "Other/Unknown"
+      ),
+      marriage_group = case_when(
+        MARRIAGE == 1 ~ "Married",
+        MARRIAGE == 2 ~ "Single",
+        TRUE ~ "Other/Unknown"
+      ),
+      log_payment1 = log1p(payment_10k),
+      log_payment2 = log1p(payment2_10k),
+      log_payment3 = log1p(payment3_10k),
+      log_payment4 = log1p(payment4_10k),
+      log_payment5 = log1p(payment5_10k),
+      log_payment6 = log1p(payment6_10k)
+    )
+  
+  if (is.null(ref_df)) {
+    df <- df |>
+      mutate(
+        repayment_group = relevel(factor(repayment_group), ref = "0"),
+        education_group = relevel(factor(education_group), ref = "University"),
+        marriage_group  = relevel(factor(marriage_group), ref = "Single")
+      )
+  } else {
+    df <- df |>
+      mutate(
+        repayment_group = factor(repayment_group, levels = levels(ref_df$repayment_group)),
+        education_group = factor(education_group, levels = levels(ref_df$education_group)),
+        marriage_group  = factor(marriage_group, levels = levels(ref_df$marriage_group))
+      )
+  }
+  return(df)
+}
+
+train_data <- prep_categories(train_data)
+test_data  <- prep_categories(test_data, ref_df = train_data)
+
+# Center continuous predictors using training set means only
+numeric_predictors <- c(
+  "months_late", "limit_100k", "utilization", "utilization_slope", "AGE",
+  "log_payment1", "log_payment2", "log_payment3",
+  "log_payment4", "log_payment5", "log_payment6"
+)
+
+training_means <- sapply(train_data[numeric_predictors], mean)
+
+for (var in numeric_predictors) {
+  train_data[[paste0(var, "_c")]] <- train_data[[var]] - training_means[var]
+  test_data[[paste0(var, "_c")]]  <- test_data[[var]] - training_means[var]
+}
+
+```
+
+#### Summary of Model Refinement
+
+Our modeling workflow progressed through five structured stages to balance predictive accuracy, parsimony, and numerical stability:
+
+Sparse Category Consolidation: Repayment statuses 4 through 8 were collapsed into a single 4+ category due to low cell counts, and rare demographic codes (0, 5, 6) were grouped into Other/Unknown.Nonlinear & Skewness Transformations: Quadratic terms for credit limit (limit_100k^2, convex effect) and cumulative late months (months_late^2, concave effect) significantly improved model fit ($\Delta\text{AIC} = -98.17$). All six right-skewed monthly payment amounts were transformed via $\ln(1 + x)$, reducing AIC by an additional 97 points with zero added degrees of freedom.Multicollinearity Reduction: Rather than including six highly collinear monthly utilization ratios, we retained September utilization alongside a borrower-specific linear utilization slope (utilization_slope) capturing the six-month trajectory. Centering all 11 continuous predictors reduced structural Variance Inflation Factors (VIF) by 42% to 84%.AIC-Based Backward Selection: Starting from a full two-way interaction model (excluding sparse categorical-by-categorical cross-products), backward stepwise selection (step()) pruned 76 non-informative interaction terms, reducing estimable parameters from 224 to 92 while lowering AIC from 20,725 to 20,545.Influence & Stability Pruning: Cook's distance diagnostics revealed that four interaction terms involving education_group caused disproportionate prediction sensitivity within the small Other/Unknown education category ($n = 377$). Removing those four interaction terms (Model 26b) reduced maximum Cook's distance by 43.7%, improved prediction stability across all demographic groups, and reduced model complexity by 12 parameters with virtually identical cross-validated accuracy.
+
+```{r}
+
+#| label: fit-final-models
+# Additive baseline model (Model 20b)
+model20b <- glm(
+  default ~ months_late_c + repayment_group + limit_100k_c +
+    utilization_c + utilization_slope_c + AGE_c +
+    education_group + marriage_group + sex +
+    log_payment1_c + log_payment2_c + log_payment3_c +
+    log_payment4_c + log_payment5_c + log_payment6_c +
+    I(limit_100k_c^2) + I(months_late_c^2),
+  data = train_data,
+  family = binomial
+)
+
+# Full two-way interaction model without sparse categorical interactions (Model 22b)
+model22b <- glm(
+  default ~ (
+    months_late_c + repayment_group + limit_100k_c +
+    utilization_c + utilization_slope_c + AGE_c +
+    education_group + marriage_group + sex +
+    log_payment1_c + log_payment2_c + log_payment3_c +
+    log_payment4_c + log_payment5_c + log_payment6_c
+  )^2 + I(limit_100k_c^2) + I(months_late_c^2) -
+    repayment_group:education_group -
+    repayment_group:marriage_group -
+    education_group:marriage_group,
+  data = train_data,
+  family = binomial
+)
+
+# Load pre-computed backward AIC model (Model 23b)
+if (file.exists("model23b.rds")) {
+  model23b <- readRDS("model23b.rds")
+} else {
+  model23b <- step(
+    model22b,
+    scope = list(lower = ~ months_late_c + limit_100k_c, upper = formula(model22b)),
+    direction = "backward",
+    trace = 0
+  )
+  saveRDS(model23b, "model23b.rds")
+}
+
+# Final stabilized model removing education interactions (Model 26b)
+final_model <- update(
+  model23b,
+  . ~ . -
+    months_late_c:education_group -
+    utilization_slope_c:education_group -
+    education_group:log_payment1_c -
+    education_group:log_payment3_c
+)
+
+AIC(model20b, model22b, model23b, final_model) |>
+  pander(caption = "AIC Progression Across Candidate Models")
+
+```
+
+## Final Model Diagnostics & Cross-Validation
+
+#### Multicollinearity & Influential Observations
+
+```{r}
+
+#| label: diagnostics
+# Adjusted GVIF check
+vif_final <- as.data.frame(vif(final_model))
+vif_final$Adjusted_VIF <- vif_final[, 3]^2
+
+vif_final |>
+  arrange(desc(Adjusted_VIF)) |>
+  head(10) |>
+  round(3) |>
+  pander(caption = "Top 10 Adjusted Variance Inflation Factors (Model 26b)")
+
+# Cook's distance & sensitivity check
+cooks_final <- cooks.distance(final_model)
+threshold_cooks <- 4 / nrow(train_data)
+top10_final <- order(cooks_final, decreasing = TRUE)[1:10]
+
+model_no_top10 <- update(final_model, data = train_data[-top10_final, ])
+diff_final <- abs(
+  predict(final_model, newdata = train_data, type = "response") -
+  predict(model_no_top10, newdata = train_data, type = "response")
+)
+
+train_data |>
+  mutate(pred_diff = diff_final) |>
+  group_by(Education = education_group) |>
+  summarise(
+    Borrowers = n(),
+    `Mean Prob Shift` = round(mean(pred_diff), 4),
+    `Max Prob Shift` = round(max(pred_diff), 4),
+    `% Shift > 5pp` = round(mean(pred_diff > 0.05) * 100, 2),
+    .groups = "drop"
+  ) |>
+  pander(caption = "Sensitivity Analysis After Removing Top 10 Influential Observations")
+
+```
+
+Model 26b converged cleanly at full rank (80 estimable parameters). Over 84.6% of model terms exhibit adjusted VIF values below 5; elevated VIF remains only between months_late_c and its quadratic term I(months_late_c^2), which is expected for polynomial terms and does not impair out-of-sample prediction. Removing the 10 most influential observations shifts predicted probabilities by more than 5 percentage points for fewer than 0.3% of borrowers across every education group, confirming strong model robustness.
+
+#### 10-Fold Cross-Validation
+
+```{r}
+
+#| label: cross-validation
+#| label: cross-validation
+set.seed(121)
+n_train <- nrow(train_data)
+folds <- sample(rep(1:10, length.out = n_train))
+
+models_cv <- list(
+  `Model 20b (Additive)` = formula(model20b),
+  `Model 23b (Stepwise)` = formula(model23b),
+  `Model 26b (Final)`    = formula(final_model)
+)
+
+# Pre-compute out-of-fold predictions for Model 26b (threshold analysis)
+cv_preds <- rep(NA_real_, n_train)
+for (i in 1:10) {
+  keep <- which(folds != i)
+  fit_26b <- glm(formula(final_model), data = train_data[keep, ], family = binomial)
+  cv_preds[-keep] <- predict(fit_26b, newdata = train_data[-keep, ], type = "response")
+}
+
+# Load saved 10-fold CV results if available, otherwise compute safely
+if (file.exists("cv_results.rds")) {
+  cv_results <- readRDS("cv_results.rds") |>
+    mutate(
+      Model = dplyr::recode(
+        Model,
+        "Model20b" = "Model 20b (Additive)",
+        "Model23b" = "Model 23b (Stepwise)",
+        "Model26b" = "Model 26b (Final)"
+      )
+    )
+} else {
+  cv_results <- data.frame()
+  for (model_name in names(models_cv)) {
+    for (i in 1:10) {
+      keep <- which(folds != i)
+      mytrain <- train_data[keep, ]
+      mytest  <- train_data[-keep, ]
+
+      fit_cv <- glm(models_cv[[model_name]], data = mytrain, family = binomial)
+      preds  <- predict(fit_cv, newdata = mytest, type = "response")
+
+      pcc <- mean(mytest$default == ifelse(preds > 0.5, 1, 0)) * 100
+      auc_val <- as.numeric(pROC::auc(mytest$default, preds, levels = c(0, 1), direction = "<", quiet = TRUE))
+      brier <- mean((mytest$default - preds)^2)
+      p_clip <- pmin(pmax(preds, 1e-15), 1 - 1e-15)
+      log_loss <- -mean(mytest$default * log(p_clip) + (1 - mytest$default) * log(1 - p_clip))
+
+      cv_results <- rbind(
+        cv_results,
+        data.frame(Model = model_name, Fold = i, PCC = pcc, AUC = auc_val, Brier = brier, Log_Loss = log_loss)
+      )
+    }
+  }
+}
+
+cv_summary <- cv_results |>
+  group_by(Model) |>
+  summarise(
+    `Mean PCC (%)` = round(mean(PCC), 2),
+    `Mean AUC`     = round(mean(AUC), 4),
+    `Mean Brier`   = round(mean(Brier), 4),
+    `Mean Log Loss`= round(mean(Log_Loss), 4),
+    .groups = "drop"
+  )
+
+cv_summary |>
+  pander(caption = "10-Fold Cross-Validation Performance Comparison")
+
+```
+
+## Independent Test Evaluation & Threshold Optimization
+
+To assess real-world generalization, Model 26b was evaluated on the held-out testing dataset ($n = 6,000$).
+
+```{r}
+
+#| label: test-evaluation
+test_preds <- predict(final_model, newdata = test_data, type = "response")
+
+roc_final <- roc(test_data$default, test_preds, levels = c(0, 1), direction = "<", quiet = TRUE)
+auc_final <- as.numeric(auc(roc_final))
+brier_final <- mean((test_data$default - test_preds)^2)
+p_clip_test <- pmin(pmax(test_preds, 1e-15), 1 - 1e-15)
+log_loss_final <- -mean(test_data$default * log(p_clip_test) + (1 - test_data$default) * log(1 - p_clip_test))
+pcc_test50 <- mean(test_data$default == ifelse(test_preds > 0.5, 1, 0)) * 100
+
+data.frame(
+  Dataset = c("10-Fold Cross-Validation", "Independent Test Set (n = 6,000)"),
+  `Accuracy at 0.50 (%)` = c(cv_summary$`Mean PCC (%)`[3], round(pcc_test50, 2)),
+  AUC = c(cv_summary$`Mean AUC`[3], round(auc_final, 4)),
+  `Brier Score` = c(cv_summary$`Mean Brier`[3], round(brier_final, 4)),
+  `Log Loss` = c(cv_summary$`Mean Log Loss`[3], round(log_loss_final, 4)),
+  check.names = FALSE
+) |>
+  pander(caption = "Cross-Validation vs. Independent Test Set Performance")
+
+```
+
+#### ROC Curve & Probability Calibration
+
+```{r}
+
+#| label: roc-and-calibration
+p_roc <- ggroc(roc_final, legacy.axes = TRUE, color = "steelblue", linewidth = 1.2) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "gray50") +
+  labs(
+    title = "ROC Curve (Test Set)",
+    subtitle = paste("AUC =", round(auc_final, 4)),
+    x = "False Positive Rate",
+    y = "True Positive Rate"
+  ) +
+  coord_equal() +
+  theme_minimal()
+
+calibration_data <- data.frame(actual = test_data$default, predicted = test_preds) |>
+  mutate(probability_group = ntile(predicted, 10)) |>
+  group_by(probability_group) |>
+  summarise(
+    mean_predicted = mean(predicted),
+    observed_default = mean(actual),
+    .groups = "drop"
+  )
+
+p_cal <- ggplot(calibration_data, aes(x = mean_predicted, y = observed_default)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "gray50") +
+  geom_line(color = "steelblue", linewidth = 1) +
+  geom_point(color = "steelblue", size = 2.8) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  labs(
+    title = "Probability Calibration",
+    subtitle = "Observed vs. Predicted by Risk Decile",
+    x = "Mean Predicted Probability",
+    y = "Observed Default Rate"
+  ) +
+  theme_minimal()
+
+p_roc + p_cal
+
+```
+
+On the independent test set, the model achieves an AUC of 0.7749 and a Brier score of 0.1336, closely matching cross-validation results. Calibration across risk deciles is highly accurate—observed default rates rise monotonically from 5.00% in the lowest-risk decile to 69.17% in the highest-risk decile, with all ten deciles tracking within 2.6 percentage points of the 45-degree ideal calibration line.
+
+#### Selecting a Business-Optimal Classification Threshold
+
+In consumer credit risk management, classification errors carry asymmetric financial consequences:
+
+False Negative (FN): Predicting a borrower will not default when they actually do. The lender suffers a direct principal charge-off loss (often thousands of dollars).
+
+False Positive (FP): Flagging a non-defaulting borrower as high risk. The lender incurs only an opportunity cost (forgone interest/interchange revenue or the minimal cost of a payment reminder).
+
+```{r}
+
+#| label: threshold-optimization
+thresholds <- seq(0.05, 0.95, by = 0.05)
+threshold_results <- map_dfr(thresholds, function(t) {
+  callit <- ifelse(cv_preds > t, 1, 0)
+  cm <- table(
+    Actual = factor(train_data$default, levels = c(0, 1)),
+    Predicted = factor(callit, levels = c(0, 1))
+  )
+  TN <- cm[1, 1]; FP <- cm[1, 2]; FN <- cm[2, 1]; TP <- cm[2, 2]
+  sens <- TP / (TP + FN)
+  spec <- TN / (TN + FP)
+  prec <- ifelse(TP + FP > 0, TP / (TP + FP), NA_real_)
+  data.frame(
+    Threshold = t,
+    Accuracy = (TP + TN) / sum(cm),
+    Sensitivity = sens,
+    Specificity = spec,
+    Precision = prec,
+    F1_Score = 2 * TP / (2 * TP + FP + FN)
+  )
+})
+
+threshold_results |>
+  pivot_longer(cols = c(Accuracy, Sensitivity, Specificity, Precision, F1_Score),
+               names_to = "Metric", values_to = "Value") |>
+  ggplot(aes(x = Threshold, y = Value, color = Metric)) +
+  geom_line(linewidth = 1) +
+  geom_vline(xintercept = 0.25, linetype = "dashed", color = "darkred") +
+  geom_vline(xintercept = 0.50, linetype = "dotted", color = "gray40") +
+  annotate("text", x = 0.27, y = 0.92, label = "Selected (0.25)", color = "darkred", hjust = 0, size = 3.3) +
+  scale_x_continuous(breaks = seq(0.1, 0.9, by = 0.1), labels = scales::label_percent()) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(
+    title = "Classification Trade-Offs Across Probability Thresholds",
+    subtitle = "Out-of-Fold Cross-Validation Predictions",
+    x = "Classification Threshold",
+    y = "Metric Value"
+  ) +
+  theme_minimal()
+
+# Compare 0.50 vs 0.25 on Independent Test Set
+eval_threshold <- function(thresh) {
+  pred_class <- ifelse(test_preds > thresh, 1, 0)
+  cm <- table(Actual = factor(test_data$default, levels = c(0, 1)),
+              Predicted = factor(pred_class, levels = c(0, 1)))
+  TN <- cm[1, 1]; FP <- cm[1, 2]; FN <- cm[2, 1]; TP <- cm[2, 2]
+  data.frame(
+    Threshold = thresh,
+    Accuracy = round((TP + TN) / sum(cm) * 100, 2),
+    Sensitivity = round(TP / (TP + FN) * 100, 2),
+    Specificity = round(TN / (TN + FP) * 100, 2),
+    F1_Score = round(2 * TP / (2 * TP + FP + FN), 4),
+    TP = TP, FN = FN, FP = FP, TN = TN
+  )
+}
+
+bind_rows(eval_threshold(0.50), eval_threshold(0.25)) |>
+  pander(caption = "Independent Test Set Performance: Standard (0.50) vs. Selected (0.25) Threshold")
+
+```
+
+While the default 0.50 threshold maximizes raw accuracy (82.43%), it misses 803 of the 1,290 actual defaults in the test set (37.75% sensitivity). Lowering the threshold to 0.25 (which maximizes the out-of-fold $F_1$ score) boosts default sensitivity to 58.91%, successfully catching 273 additional defaulting borrowers in exchange for manageable false-positive interventions.
+
+## Key Drivers of Credit Card Default & Risk Profiles
+
+#### Predictor Importance
+
+```{r}
+
+#| label: predictor-importance
+predictors <- c(
+  "months_late_c", "repayment_group", "limit_100k_c", "utilization_c",
+  "utilization_slope_c", "AGE_c", "education_group", "marriage_group",
+  "sex", "log_payment1_c", "log_payment2_c", "log_payment3_c",
+  "log_payment4_c", "log_payment5_c", "log_payment6_c"
+)
+
+model_terms <- attr(terms(final_model), "term.labels")
+
+importance_results <- map_dfr(predictors, function(v) {
+  remove_terms <- model_terms[sapply(model_terms, function(term) v %in% all.vars(str2lang(term)))]
+  reduced_formula <- reformulate(setdiff(model_terms, remove_terms), response = "default")
+  reduced_model <- glm(reduced_formula, data = train_data, family = binomial)
+  data.frame(
+    Predictor = v,
+    Delta_AIC = AIC(reduced_model) - AIC(final_model)
+  )
+}) |>
+  mutate(
+    Predictor_Label = dplyr::recode(
+      Predictor,
+      "months_late_c" = "Number of Months Late",
+      "repayment_group" = "September Repayment Status",
+      "limit_100k_c" = "Credit Limit",
+      "utilization_c" = "September Utilization",
+      "utilization_slope_c" = "Utilization Trend (Slope)",
+      "AGE_c" = "Age",
+      "education_group" = "Education",
+      "marriage_group" = "Marital Status",
+      "sex" = "Sex",
+      "log_payment1_c" = "September Payment (Log)",
+      "log_payment2_c" = "August Payment (Log)",
+      "log_payment3_c" = "July Payment (Log)",
+      "log_payment4_c" = "June Payment (Log)",
+      "log_payment5_c" = "May Payment (Log)",
+      "log_payment6_c" = "April Payment (Log)"
+    )
+  ) |>
+  arrange(desc(Delta_AIC))
+
+ggplot(importance_results, aes(x = reorder(Predictor_Label, Delta_AIC), y = Delta_AIC)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(
+    title = "Predictor Importance in Final Model",
+    subtitle = "Increase in AIC Upon Removing Each Predictor & Its Interactions",
+    x = NULL,
+    y = "Increase in AIC (Delta AIC)"
+  ) +
+  theme_minimal()
+
+```
+
+#### Behavioral Risk Dynamics
+
+```{r}
+
+#| label: behavioral-visuals
+# 1. Heatmap of Months Late x September Repayment Status
+repayment_effects <- train_data |>
+  mutate(predicted_default = predict(final_model, newdata = train_data, type = "response")) |>
+  group_by(months_late, repayment_group) |>
+  summarise(n = n(), predicted_probability = mean(predicted_default), .groups = "drop") |>
+  filter(n >= 30) |>
+  mutate(repayment_group = factor(repayment_group, levels = c("-2", "-1", "0", "1", "2", "3", "4+")))
+
+p_heat <- ggplot(repayment_effects, aes(x = factor(months_late), y = repayment_group, fill = predicted_probability)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = scales::percent(predicted_probability, accuracy = 0.1)), color = "white", size = 3.2) +
+  scale_fill_gradient(low = "#4575b4", high = "#d73027", limits = c(0, 1), labels = scales::label_percent()) +
+  labs(
+    title = "Default Risk by Repayment History",
+    x = "Months Late (Apr–Sep)",
+    y = "September Status",
+    fill = "Pred. Risk"
+  ) +
+  theme_minimal()
+
+# 2. Credit Limit x Utilization
+credit_effects <- train_data |>
+  mutate(
+    predicted_default = predict(final_model, newdata = train_data, type = "response"),
+    credit_group = case_when(
+      limit_100k < 1 ~ "< 100k",
+      limit_100k < 2 ~ "100k–199k",
+      limit_100k < 3 ~ "200k–299k",
+      TRUE ~ "300k+"
+    ),
+    credit_group = factor(credit_group, levels = c("< 100k", "100k–199k", "200k–299k", "300k+"))
+  ) |>
+  group_by(credit_group) |>
+  mutate(utilization_group = ntile(utilization, 10)) |>
+  group_by(credit_group, utilization_group) |>
+  summarise(mean_utilization = mean(utilization), predicted_probability = mean(predicted_default), .groups = "drop")
+
+p_cred_util <- ggplot(credit_effects, aes(x = mean_utilization, y = predicted_probability, color = credit_group)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2.2) +
+  geom_hline(yintercept = 0.25, linetype = "dashed", color = "gray50") +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 0.4)) +
+  labs(
+    title = "Risk by Credit Limit & Utilization",
+    x = "September Utilization",
+    y = "Mean Predicted Risk",
+    color = "Limit (NTD)"
+  ) +
+  theme_minimal()
+
+p_heat + p_cred_util
+
+```
+
+Repayment Behavior Dominates Risk: September Repayment Status and Number of Months Late are by far the strongest predictors. Even borrowers who are current in September (0) carry substantially higher default risk if they experienced prior delinquency between April and August.
+
+Credit Limit & Utilization Interaction: Lower credit limits carry higher baseline default risk across all utilization levels, while rising utilization steadily elevates default probability within every credit tier.
+
+#### Illustrative Borrower Risk Profiles (Test Set)
+
+```{r}
+
+#| label: borrower-profiles
+borrower_profiles <- test_data |>
+  mutate(
+    Borrower = row_number(),
+    predicted_probability = test_preds,
+    predicted_default = ifelse(predicted_probability > 0.25, 1, 0),
+    Risk_Group = case_when(
+      predicted_probability <= 0.10 ~ "Very Low",
+      predicted_probability <= 0.25 ~ "Low",
+      predicted_probability <= 0.50 ~ "Moderate",
+      predicted_probability <= 0.75 ~ "High",
+      TRUE ~ "Very High"
+    ),
+    Risk_Group = factor(Risk_Group, levels = c("Very Low", "Low", "Moderate", "High", "Very High"))
+  )
+
+borrower_profiles |>
+  group_by(`Risk Tier` = Risk_Group) |>
+  summarise(
+    Borrowers = n(),
+    `Mean Predicted Risk (%)` = round(mean(predicted_probability) * 100, 2),
+    `Observed Default Rate (%)` = round(mean(default) * 100, 2),
+    .groups = "drop"
+  ) |>
+  pander(caption = "Test Set Distribution & Observed Default Rate Across Risk Tiers")
+
+example_borrowers <- borrower_profiles |>
+  group_by(Risk_Group) |>
+  mutate(distance = abs(predicted_probability - median(predicted_probability))) |>
+  slice_min(distance, n = 1, with_ties = FALSE) |>
+  ungroup()
+
+example_borrowers |>
+  dplyr::select(
+    `Risk Tier` = Risk_Group,
+    Age = AGE,
+    `Sep Status` = repayment_group,
+    `Months Late` = months_late,
+    `Limit (100k)` = limit_100k,
+    Utilization = utilization,
+    `Pred. Prob` = predicted_probability,
+    `Flagged (>0.25)` = predicted_default,
+    `Actual Default` = default
+  ) |>
+  mutate(
+    `Limit (100k)` = round(`Limit (100k)`, 2),
+    Utilization = round(Utilization, 2),
+    `Pred. Prob` = round(`Pred. Prob`, 3)
+  ) |>
+  pander(caption = "Representative Borrower Profiles Across Risk Categories")
+
+```
+
+## Conclusion & Practical Recommendations
+
+Multiple logistic regression with engineered behavioral trajectories, nonlinear terms, and targeted interactions provides an interpretable, well-calibrated framework for predicting consumer credit card default. By lowering the decision threshold from 0.50 to 0.25, a card issuer can proactively flag moderate-risk accounts (such as borrowers with a 25%–50% predicted default probability) for early intervention—such as credit line freezes, payment reminders, or hardship restructuring—capturing nearly 59% of all future defaults while maintaining full transparency into the underlying risk drivers.
+
+
+
+
+
+
+
+
+
+
+
