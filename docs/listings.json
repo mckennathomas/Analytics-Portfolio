@@ -2,6 +2,7 @@
   {
     "listing": "/projects.html",
     "items": [
+      "/projects/log-regression-grades/index.html",
       "/projects/senior-capstone/index.html",
       "/projects/usemployment/index.html",
       "/projects/bankdeposits-time-series/index.html",

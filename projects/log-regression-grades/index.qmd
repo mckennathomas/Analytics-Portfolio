@@ -1,0 +1,198 @@
+---
+title: "Predicting Student Grade Outcomes in Applied Statistics"
+subtitle: "Multiple Logistic Regression, Goodness-of-Fit Diagnostics, and Probability Slice Visualization"
+description: "Modeling the probability of earning an A or A- in Math 325 using multiple logistic regression, Hosmer-Lemeshow calibration testing, and 2D probability slice curves (91.9% out-of-sample classification accuracy)."
+author: "McKenna Thomas"
+date: "2026-12-06"
+categories: [Regression]
+execute:
+  warning: false
+  message: false
+---
+
+## Executive Summary & Introduction
+
+If you could give an incoming Math 325 (Applied Statistics) student one data-backed piece of advice before the semester starts, what should it be? Attend every lecture? Focus heavily on the final exam? Prioritize weekly data analysis projects? 
+
+Using historical student performance records ($n = 105$), this study fits a **multiple logistic regression model** to quantify which coursework components most strongly drive the probability of earning an **A or A-**—and translates those statistical odds into actionable guidance for incoming students.
+
+```{r}
+library(tidyverse)
+library(pander)
+library(ResourceSelection)
+
+m325 <- read.csv("m325_2025.csv", stringsAsFactors = TRUE) |>
+  mutate(GotA = ifelse(Final.Grade %in% c("A", "A-"), 1, 0))
+```
+
+## Logistic Regression Model
+
+To predict the probability that a Math 325 student earns an A or A-, we will fit a multiple logistic regression model using a student's overall **Analyses Final Score** and **Final Exam Score**. Here's our base model formula:
+
+$$
+P(Y_i = 1 \mid x_{i1}, x_{i2}) = \frac{e^{\beta_0 + \beta_1 x_{i1} + \beta_2 x_{i2}}}{1 + e^{\beta_0 + \beta_1 x_{i1} + \beta_2 x_{i2}}}
+$$
+Using the coefficients from our data, the estimated logistic equation is:
+
+$$
+\hat{P}(\text{GotA}_i = 1) = \frac{e^{-38.58 + 0.3477(\text{Analyses}) + 0.1201(\text{FinalExam})}}{1 + e^{-38.58 + 0.3477(\text{Analyses}) + 0.1201(\text{FinalExam})}}
+$$
+```{r}
+
+# final model
+mychoiceglm <- glm(GotA ~ Analyses.Final.Score + Final.Exam, 
+                   data = m325, family = binomial)
+
+summary(mychoiceglm) %>% pander()
+
+exp(mychoiceglm$coef) %>% pander(caption = "Exponentiated Coefficients (Odds Ratios)")
+
+```
+
+A very simple, but effective model! All terms are significant, but does it really represent the data well? In traditional linear regression we could take a look at our normal residuals or a residual vs. fitted plot, but in logistic regression **WE DONT HAVE THAT**. Oh no! What are we to do? 
+
+Luckily, our good friends Hosmer and Lemeshow have created a "goodness-of-fit" test to verify that our smooth S-shaped logistic curve actually matches the real patterns in the data. So very kind of them.
+
+## Goodness-of-fit Test
+
+In this case we actually want out p-value to be gretaer than our alpha of **0.05**. If it is greater than, then that confirms a good fit. Let's test it on our model...**DRUMROLL PLEASEEEEEE**
+
+```{r}
+
+hoslem.test(mychoiceglm$y, mychoiceglm$fit, g = 10) %>% pander()
+
+```
+
+We have a winner! Our output is greater than alpha which confirms no evidence of lack of fit. But not only can we use this test to evaluate fit, we can also look at AIC and PCC! (Don't you fret we will do this in my scratchwork section of my super awesome analysis **insert winky face emoji**) For now let's see what our model looks like visually.
+
+## Visual Exploration
+
+Because this model includews two continuous predictors, the fitted probability forms a 3D surface. So to see an interpretable visualiztion in 2D we will take some cake slices:\. We do this so we can show how each avriable drives the probability of earning an A across relaistic performace levels of the other variable.
+
+#### Effect of Final Exam Across Analyses Score Tiers
+
+```{r}
+
+b <- coef(mychoiceglm)
+
+ggplot(m325, aes(x = Final.Exam, y = GotA)) +
+  geom_jitter(aes(color = factor(GotA, labels = c("Below A-", "A or A-"))),
+              height = 0.03, width = 0, alpha = 0.65, size = 2.2) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*75 + b[3]*x),
+                aes(linetype = "Analyses = 75%"), color = "#B91C1C", linewidth = 1.1) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*85 + b[3]*x),
+                aes(linetype = "Analyses = 85%"), color = "#D97706", linewidth = 1.1) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*92 + b[3]*x),
+                aes(linetype = "Analyses = 92%"), color = "#2563EB", linewidth = 1.1) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*98 + b[3]*x),
+                aes(linetype = "Analyses = 98%"), color = "#059669", linewidth = 1.1) +
+  geom_hline(yintercept = 0.5, linetype = "dotted", color = "gray45") +
+  scale_color_manual(values = c("Below A-" = "#DC2626", "A or A-" = "#1D4ED8")) +
+  labs(
+    title = "Probability of Earning an A / A- by Final Exam Score",
+    subtitle = "2D Logistic Slices Held at 75%, 85%, 92%, and 98% Analyses Final Scores",
+    x = "Final Exam Score (%)",
+    y = "Estimated Probability of Earning an A or A-",
+    color = "Actual Final Grade",
+    linetype = "Analyses Average Slice"
+  ) +
+  theme_minimal(base_size = 12)
+
+```
+
+Notice how widely seperated each line is: a student who has a 98% analyses average crosees the .5 probability threshold to get a A **WITH JUST A 43% ON THE FINAL** (literally about to be me lowkey), while a student 92% anlayses avergae only needs roughly a 55% on the final! The situations look bright for both students! **BUT** if you a student with an averqage of 85% then you have to get nearly an 80% on the final just to have a 50/50 shot at an A-.... bless your heart....ur cooked...
+
+#### Effect of Weekly Analyses Across Final Exam Tiers
+
+```{r}
+
+ggplot(m325, aes(x = Analyses.Final.Score, y = GotA)) +
+  geom_jitter(aes(color = factor(GotA, labels = c("Below A-", "A or A-"))),
+              height = 0.03, width = 0, alpha = 0.65, size = 2.2) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*x + b[3]*60),
+                aes(linetype = "Final Exam = 60%"), color = "#B91C1C", linewidth = 1.1) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*x + b[3]*75),
+                aes(linetype = "Final Exam = 75%"), color = "#D97706", linewidth = 1.1) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*x + b[3]*85),
+                aes(linetype = "Final Exam = 85%"), color = "#2563EB", linewidth = 1.1) +
+  stat_function(fun = function(x) plogis(b[1] + b[2]*x + b[3]*95),
+                aes(linetype = "Final Exam = 95%"), color = "#059669", linewidth = 1.1) +
+  geom_hline(yintercept = 0.5, linetype = "dotted", color = "gray45") +
+  scale_color_manual(values = c("Below A-" = "#DC2626", "A or A-" = "#1D4ED8")) +
+  labs(
+    title = "Probability of Earning an A / A- by Analyses Final Score",
+    subtitle = "2D Logistic Slices Held at 60%, 75%, 85%, and 95% Final Exam Scores",
+    x = "Analyses Final Score (%)",
+    y = "Estimated Probability of Earning an A or A-",
+    color = "Actual Final Grade",
+    linetype = "Final Exam Score Slice"
+  ) +
+  theme_minimal(base_size = 12)
+
+```
+
+This next graph flips the axes to show why consistent weekly Analyses are the true gatekeeper for earning an A in Math 325. Unlike the previous grapoh all slices are tightly clusteres and climb almost vertically between 80% and 92% analyses score. Regardless of whether you score a 60% or a 95% on the Final, your prob of getting that A stays near zero until you Analyses average passses roughly 75% and once your Analyses score reaches the low-to mid 90s ishhh, your prob of earning an A approaches 1 across nearly every exam tier.
+
+## Model Interpretation (Advice for the Newcomers)
+
+If you are starting Math 325 this semester and want to earn an A or A-, this model reveals exactly where your effort matters most:
+
+It comes down to two things—your **weekly Analyses score** and your **Final Exam**—and your weekly work carries way more weight than you might exxpect. Holding your Final Exam score steady, every single percentage point you gain on your Analyses averegge boosts your odds of getting an A by **41.6%** ($e^{0.3477} = 1.416$). Because odds multiply, bumping your Analyses average up by just 5 percentage points, say, from an 85% to a 90%—makes you roughly **5.7 times more likely** to get that stinkin' A. The Final Exam still matters, sorry to say it: every extra percentage point on the final increases your odds of an A by **12.8%** ($e^{0.1201} = 1.128$). Put side by side, though, a single percentage point on your Analyses average is nearly **three times as powerful** for your odds as a point on the Final Exam. so be grateful...
+
+## Model Selection & Validation Scratchwork
+
+This section answers the question: how did we get to the final model?
+
+Here's my scratchwork
+
+```{r}
+
+set.seed(121)
+n <- nrow(m325)
+keep <- sample(1:n, round(0.65 * n))
+
+mytrain <- m325[keep, ]
+mytest  <- m325[-keep, ]
+
+train.glm <- glm(GotA ~ Analyses.Final.Score + Final.Exam, 
+                 data = mytrain, family = binomial)
+
+mypreds <- predict(train.glm, newdata = mytest, type = "response")
+callit <- ifelse(mypreds > 0.5, 1, 0)
+
+cm <- table(Actual = mytest$GotA, Predicted = callit)
+pander(cm, caption = "Validation Confusion Matrix (Test Set, n = 37)")
+
+pcc <- (cm[1] + cm[4]) / sum(cm)
+cat("Percentage Correctly Classified (PCC):", round(pcc * 100, 2), "%\n")
+
+```
+
+On the test set, the model achieved a Percentage Correctly Classified (PCC) of 91.89% ($\frac{34}{37}$ students accurately predicted, with 21 true negatives and 13 true positives), exceeding the 90% accuracy benchmark and confirming that the model generalizes well without overfitting.
+
+#### Pairs Plots & AIC Comparison
+
+```{r}
+
+m325 %>%
+  select(
+    GotA,
+    Analyses.Final.Score,
+    Final.Exam,
+    Assessment.Quizzes.Final.Score,
+    Skills.Quizzes.Final.Score,
+    Class.Activities.Final.Score,
+    Peer.Review.Final.Score,
+    Gender
+  ) %>%
+  pairs(panel = panel.smooth, col = ifelse(m325$GotA == 1, "steelblue", "firebrick"), pch = 16)
+
+glm_2var <- glm(GotA ~ Analyses.Final.Score + Final.Exam, data = m325, family = binomial)
+glm_3var <- glm(GotA ~ Analyses.Final.Score + Final.Exam + Assessment.Quizzes.Final.Score, data = m325, family = binomial)
+glm_int  <- glm(GotA ~ Analyses.Final.Score * Final.Exam, data = m325, family = binomial)
+
+AIC(glm_2var, glm_3var, glm_int) %>% pander(caption = "AIC Model Comparison")
+
+```
+
+To select the bestest model int he whole wide world, we compared candidate specifications using Akaike's Information Criterion (AIC). While adding Assessment.Quizzes.Final.Score or an interaction term slightly lowered AIC, the added parameters were not statistically significant and showed signs of collinearity, making the simpler additive model (Analyses.Final.Score + Final.Exam) the most reliable choice. WE HAVE OUR WINNER
