@@ -1143,11 +1143,11 @@ window.Quarto = {
 <span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  prec <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(TP <span class="sc">+</span> FP <span class="sc">&gt;</span> <span class="dv">0</span>, TP <span class="sc">/</span> (TP <span class="sc">+</span> FP), <span class="cn">NA_real_</span>)</span>
 <span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
 <span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">Threshold =</span> t,</span>
-<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">Accuracy =</span> (TP <span class="sc">+</span> TN) <span class="sc">/</span> <span class="fu">sum</span>(cm),</span>
-<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">Sensitivity =</span> sens,</span>
-<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">Specificity =</span> spec,</span>
-<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">Precision =</span> prec,</span>
-<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">F1_Score =</span> <span class="dv">2</span> <span class="sc">*</span> TP <span class="sc">/</span> (<span class="dv">2</span> <span class="sc">*</span> TP <span class="sc">+</span> FP <span class="sc">+</span> FN)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">Accuracy =</span> (TP <span class="sc">+</span> TN) <span class="sc">/</span> <span class="fu">sum</span>(cm), <span class="co"># What % of borrowers did we classify right?</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">Sensitivity =</span> sens, <span class="co"># Out of those who ACTUALLY DID default what % did we get right?</span></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">Specificity =</span> spec, <span class="co"># Out of those who ACTUALLY DID NOT default, what % did we get right?</span></span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">Precision =</span> prec, <span class="co"># Out of those our model flagged as risky in the model, what % actually defaulted?</span></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">F1_Score =</span> <span class="dv">2</span> <span class="sc">*</span> TP <span class="sc">/</span> (<span class="dv">2</span> <span class="sc">*</span> TP <span class="sc">+</span> FP <span class="sc">+</span> FN) <span class="co"># Where si the sweet spot between Precision + Sensitivity?</span></span>
 <span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>})</span>
 <span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a></span>
