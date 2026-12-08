@@ -1,62 +1,56 @@
 {
-  "projects/bankdesposits-time-series/BankDeposits.qmd": {
-    "BankDeposits.html": "1c0bbf54"
+  "projects/usemployment/index.qmd": {
+    "index.html": "49866889"
   },
-  "Projects.qmd": {
-    "Projects.html": "306b3d6f"
-  },
-  "index.qmd": {
-    "index.html": "609d2a42"
-  },
-  "about.qmd": {
-    "about.html": "a2cc9d5f"
+  "projects/log-regression-grades/index.qmd": {
+    "index.html": "041baa64"
   },
   "projects/bankdeposits-time-series/index.qmd": {
-    "index.html": "62796c2a"
-  },
-  "projects.qmd": {
-    "projects.html": "9f4eebf5"
-  },
-  "projects/usemployment/index.qmd": {
-    "index.html": "942e9531"
-  },
-  "projects/revolving-credit/index.qmd": {
-    "index.html": "e457573b"
-  },
-  "projects/gdp-buisness-cycles/index.qmd": {
-    "index.html": "aad0e375"
-  },
-  "projects/jewelry-forecast/Untitled.qmd": {
-    "Untitled.html": "8555337b"
+    "index.html": "5a6ce09c"
   },
   "projects/jewelry-forecast/index.qmd": {
-    "index.html": "7c2cdef3"
+    "index.html": "10923ef8"
   },
   "projects/regression-autocorrelation/index.qmd": {
-    "index.html": "ca72fe94"
+    "index.html": "726fe0aa"
   },
-  "projects/housing-prices/index.qmd": {
-    "index.html": "a4f79590"
-  },
-  "projects/vehicle-log/index.qmd": {
-    "index.html": "0fd563b0"
+  "projects/gdp-buisness-cycles/index.qmd": {
+    "index.html": "b7abfaef"
   },
   "projects/senior-capstone/index.qmd": {
-    "index.html": "372915ca"
+    "index.html": "e8f9823c"
   },
-  "projects/interplanetary-risk/index.qmd": {
-    "index.html": "85ffd0ce"
-  },
-  "projects/dam-risk/index.qmd": {
-    "index.html": "0f089d4f"
+  "projects/revolving-credit/index.qmd": {
+    "index.html": "6c6c1165"
   },
   "projects/visual-recreations/index.qmd": {
-    "index.html": "df19e798"
+    "index.html": "5f81117e"
   },
   "projects/africa-church-growth/index.qmd": {
-    "index.html": "8c1c6488"
+    "index.html": "31a1f97f"
+  },
+  "projects/vehicle-log/index.qmd": {
+    "index.html": "23157539"
   },
   "projects/urban-map/index.qmd": {
-    "index.html": "439a3c46"
+    "index.html": "825c4e78"
+  },
+  "projects/interplanetary-risk/index.qmd": {
+    "index.html": "6ac9839c"
+  },
+  "projects/dam-risk/index.qmd": {
+    "index.html": "04e9bd1b"
+  },
+  "projects/housing-prices/index.qmd": {
+    "index.html": "1240ce46"
+  },
+  "projects.qmd": {
+    "projects.html": "d0332390"
+  },
+  "index.qmd": {
+    "index.html": "fdc630c5"
+  },
+  "about.qmd": {
+    "about.html": "31ad5b2a"
   }
 }

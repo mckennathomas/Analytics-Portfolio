@@ -595,7 +595,11 @@ window.Quarto = {
 <section id="summary-of-model-refinement" class="level4">
 <h4 class="anchored" data-anchor-id="summary-of-model-refinement">Summary of Model Refinement</h4>
 <p>Our modeling workflow progressed through five structured stages to balance predictive accuracy, parsimony, and numerical stability:</p>
-<p>Sparse Category Consolidation: Repayment statuses 4 through 8 were collapsed into a single 4+ category due to low cell counts, and rare demographic codes (0, 5, 6) were grouped into Other/Unknown.Nonlinear &amp; Skewness Transformations: Quadratic terms for credit limit (limit_100k^2, convex effect) and cumulative late months (months_late^2, concave effect) significantly improved model fit (<span class="math inline">\(\Delta\text{AIC} = -98.17\)</span>). All six right-skewed monthly payment amounts were transformed via <span class="math inline">\(\ln(1 + x)\)</span>, reducing AIC by an additional 97 points with zero added degrees of freedom.Multicollinearity Reduction: Rather than including six highly collinear monthly utilization ratios, we retained September utilization alongside a borrower-specific linear utilization slope (utilization_slope) capturing the six-month trajectory. Centering all 11 continuous predictors reduced structural Variance Inflation Factors (VIF) by 42% to 84%.AIC-Based Backward Selection: Starting from a full two-way interaction model (excluding sparse categorical-by-categorical cross-products), backward stepwise selection (step()) pruned 76 non-informative interaction terms, reducing estimable parameters from 224 to 92 while lowering AIC from 20,725 to 20,545.Influence &amp; Stability Pruning: Cook’s distance diagnostics revealed that four interaction terms involving education_group caused disproportionate prediction sensitivity within the small Other/Unknown education category (<span class="math inline">\(n = 377\)</span>). Removing those four interaction terms (Model 26b) reduced maximum Cook’s distance by 43.7%, improved prediction stability across all demographic groups, and reduced model complexity by 12 parameters with virtually identical cross-validated accuracy.</p>
+<p>Sparse Category Consolidation: Repayment statuses 4 through 8 were collapsed into a single 4+ category due to low cell counts, and rare demographic codes (0, 5, 6) were grouped into Other/Unknown.</p>
+<p>Nonlinear &amp; Skewness Transformations: Quadratic terms for credit limit (limit_100k^2, convex effect) and cumulative late months (months_late^2, concave effect) significantly improved model fit (<span class="math inline">\(\Delta\text{AIC} = -98.17\)</span>). All six right-skewed monthly payment amounts were transformed via <span class="math inline">\(\ln(1 + x)\)</span>, reducing AIC by an additional 97 points with zero added degrees of freedom.</p>
+<p>Multicollinearity Reduction: Rather than including six highly collinear monthly utilization ratios, we retained September utilization alongside a borrower-specific linear utilization slope (utilization_slope) capturing the six-month trajectory. Centering all 11 continuous predictors reduced structural Variance Inflation Factors (VIF) by 42% to 84%.</p>
+<p>AIC-Based Backward Selection: Starting from a full two-way interaction model (excluding sparse categorical-by-categorical cross-products), backward stepwise selection (step()) pruned 76 non-informative interaction terms, reducing estimable parameters from 224 to 92 while lowering AIC from 20,725 to 20,545.</p>
+<p>Influence &amp; Stability Pruning: Cook’s distance diagnostics revealed that four interaction terms involving education_group caused disproportionate prediction sensitivity within the small Other/Unknown education category (<span class="math inline">\(n = 377\)</span>). Removing those four interaction terms (Model 26b) reduced maximum Cook’s distance by 43.7%, improved prediction stability across all demographic groups, and reduced model complexity by 12 parameters with virtually identical cross-validated accuracy.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fit-final-models</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Additive baseline model (Model 20b)</span></span>
@@ -699,7 +703,7 @@ window.Quarto = {
 <h4 class="anchored" data-anchor-id="multicollinearity-influential-observations">Multicollinearity &amp; Influential Observations</h4>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: diagnostics</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Adjusted GVIF check</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Adjusted Generalized VIF check - want values below 5 </span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>vif_final <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">vif</span>(final_model))</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>vif_final<span class="sc">$</span>Adjusted_VIF <span class="ot">&lt;-</span> vif_final[, <span class="dv">3</span>]<span class="sc">^</span><span class="dv">2</span></span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
@@ -900,54 +904,53 @@ window.Quarto = {
 <span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>  cv_preds[<span class="sc">-</span>keep] <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit_26b, <span class="at">newdata =</span> train_data[<span class="sc">-</span>keep, ], <span class="at">type =</span> <span class="st">"response"</span>)</span>
 <span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Load saved 10-fold CV results if available, otherwise compute safely</span></span>
-<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">file.exists</span>(<span class="st">"cv_results.rds"</span>)) {</span>
-<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>  cv_results <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"cv_results.rds"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>      <span class="at">Model =</span> dplyr<span class="sc">::</span><span class="fu">recode</span>(</span>
-<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>        Model,</span>
-<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Model20b"</span> <span class="ot">=</span> <span class="st">"Model 20b (Additive)"</span>,</span>
-<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Model23b"</span> <span class="ot">=</span> <span class="st">"Model 23b (Stepwise)"</span>,</span>
-<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Model26b"</span> <span class="ot">=</span> <span class="st">"Model 26b (Final)"</span></span>
-<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>  cv_results <span class="ot">&lt;-</span> <span class="fu">data.frame</span>()</span>
-<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (model_name <span class="cf">in</span> <span class="fu">names</span>(models_cv)) {</span>
-<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>) {</span>
-<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>      keep <span class="ot">&lt;-</span> <span class="fu">which</span>(folds <span class="sc">!=</span> i)</span>
-<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>      mytrain <span class="ot">&lt;-</span> train_data[keep, ]</span>
-<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>      mytest  <span class="ot">&lt;-</span> train_data[<span class="sc">-</span>keep, ]</span>
-<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>      fit_cv <span class="ot">&lt;-</span> <span class="fu">glm</span>(models_cv[[model_name]], <span class="at">data =</span> mytrain, <span class="at">family =</span> binomial)</span>
-<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>      preds  <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit_cv, <span class="at">newdata =</span> mytest, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>      pcc <span class="ot">&lt;-</span> <span class="fu">mean</span>(mytest<span class="sc">$</span>default <span class="sc">==</span> <span class="fu">ifelse</span>(preds <span class="sc">&gt;</span> <span class="fl">0.5</span>, <span class="dv">1</span>, <span class="dv">0</span>)) <span class="sc">*</span> <span class="dv">100</span></span>
-<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>      auc_val <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(pROC<span class="sc">::</span><span class="fu">auc</span>(mytest<span class="sc">$</span>default, preds, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">direction =</span> <span class="st">"&lt;"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>))</span>
-<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>      brier <span class="ot">&lt;-</span> <span class="fu">mean</span>((mytest<span class="sc">$</span>default <span class="sc">-</span> preds)<span class="sc">^</span><span class="dv">2</span>)</span>
-<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>      p_clip <span class="ot">&lt;-</span> <span class="fu">pmin</span>(<span class="fu">pmax</span>(preds, <span class="fl">1e-15</span>), <span class="dv">1</span> <span class="sc">-</span> <span class="fl">1e-15</span>)</span>
-<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>      log_loss <span class="ot">&lt;-</span> <span class="sc">-</span><span class="fu">mean</span>(mytest<span class="sc">$</span>default <span class="sc">*</span> <span class="fu">log</span>(p_clip) <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">-</span> mytest<span class="sc">$</span>default) <span class="sc">*</span> <span class="fu">log</span>(<span class="dv">1</span> <span class="sc">-</span> p_clip))</span>
-<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>      cv_results <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
-<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>        cv_results,</span>
-<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>        <span class="fu">data.frame</span>(<span class="at">Model =</span> model_name, <span class="at">Fold =</span> i, <span class="at">PCC =</span> pcc, <span class="at">AUC =</span> auc_val, <span class="at">Brier =</span> brier, <span class="at">Log_Loss =</span> log_loss)</span>
-<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>cv_summary <span class="ot">&lt;-</span> cv_results <span class="sc">|&gt;</span></span>
-<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Model) <span class="sc">|&gt;</span></span>
-<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean PCC (%)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(PCC), <span class="dv">2</span>),</span>
-<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean AUC</span><span class="st">`</span>     <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(AUC), <span class="dv">4</span>),</span>
-<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean Brier</span><span class="st">`</span>   <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(Brier), <span class="dv">4</span>),</span>
-<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean Log Loss</span><span class="st">`</span><span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(Log_Loss), <span class="dv">4</span>),</span>
-<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
-<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb9-66"><a href="#cb9-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-67"><a href="#cb9-67" aria-hidden="true" tabindex="-1"></a>cv_summary <span class="sc">|&gt;</span></span>
-<span id="cb9-68"><a href="#cb9-68" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pander</span>(<span class="at">caption =</span> <span class="st">"10-Fold Cross-Validation Performance Comparison"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">file.exists</span>(<span class="st">"cv_results.rds"</span>)) {</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>  cv_results <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"cv_results.rds"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>      <span class="at">Model =</span> dplyr<span class="sc">::</span><span class="fu">recode</span>(</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>        Model,</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Model20b"</span> <span class="ot">=</span> <span class="st">"Model 20b (Additive)"</span>,</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Model23b"</span> <span class="ot">=</span> <span class="st">"Model 23b (Stepwise)"</span>,</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Model26b"</span> <span class="ot">=</span> <span class="st">"Model 26b (Final)"</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>  cv_results <span class="ot">&lt;-</span> <span class="fu">data.frame</span>()</span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (model_name <span class="cf">in</span> <span class="fu">names</span>(models_cv)) {</span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>) {</span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>      keep <span class="ot">&lt;-</span> <span class="fu">which</span>(folds <span class="sc">!=</span> i)</span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>      mytrain <span class="ot">&lt;-</span> train_data[keep, ]</span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>      mytest  <span class="ot">&lt;-</span> train_data[<span class="sc">-</span>keep, ]</span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>      fit_cv <span class="ot">&lt;-</span> <span class="fu">glm</span>(models_cv[[model_name]], <span class="at">data =</span> mytrain, <span class="at">family =</span> binomial)</span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>      preds  <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit_cv, <span class="at">newdata =</span> mytest, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>      pcc <span class="ot">&lt;-</span> <span class="fu">mean</span>(mytest<span class="sc">$</span>default <span class="sc">==</span> <span class="fu">ifelse</span>(preds <span class="sc">&gt;</span> <span class="fl">0.5</span>, <span class="dv">1</span>, <span class="dv">0</span>)) <span class="sc">*</span> <span class="dv">100</span></span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>      auc_val <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(pROC<span class="sc">::</span><span class="fu">auc</span>(mytest<span class="sc">$</span>default, preds, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">direction =</span> <span class="st">"&lt;"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>      brier <span class="ot">&lt;-</span> <span class="fu">mean</span>((mytest<span class="sc">$</span>default <span class="sc">-</span> preds)<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>      p_clip <span class="ot">&lt;-</span> <span class="fu">pmin</span>(<span class="fu">pmax</span>(preds, <span class="fl">1e-15</span>), <span class="dv">1</span> <span class="sc">-</span> <span class="fl">1e-15</span>)</span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>      log_loss <span class="ot">&lt;-</span> <span class="sc">-</span><span class="fu">mean</span>(mytest<span class="sc">$</span>default <span class="sc">*</span> <span class="fu">log</span>(p_clip) <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">-</span> mytest<span class="sc">$</span>default) <span class="sc">*</span> <span class="fu">log</span>(<span class="dv">1</span> <span class="sc">-</span> p_clip))</span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>      cv_results <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>        cv_results,</span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>        <span class="fu">data.frame</span>(<span class="at">Model =</span> model_name, <span class="at">Fold =</span> i, <span class="at">PCC =</span> pcc, <span class="at">AUC =</span> auc_val, <span class="at">Brier =</span> brier, <span class="at">Log_Loss =</span> log_loss)</span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a>cv_summary <span class="ot">&lt;-</span> cv_results <span class="sc">|&gt;</span></span>
+<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Model) <span class="sc">|&gt;</span></span>
+<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean PCC (%)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(PCC), <span class="dv">2</span>),</span>
+<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean AUC</span><span class="st">`</span>     <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(AUC), <span class="dv">4</span>),</span>
+<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean Brier</span><span class="st">`</span>   <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(Brier), <span class="dv">4</span>),</span>
+<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">Mean Log Loss</span><span class="st">`</span><span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(Log_Loss), <span class="dv">4</span>),</span>
+<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-66"><a href="#cb9-66" aria-hidden="true" tabindex="-1"></a>cv_summary <span class="sc">|&gt;</span></span>
+<span id="cb9-67"><a href="#cb9-67" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pander</span>(<span class="at">caption =</span> <span class="st">"10-Fold Cross-Validation Performance Comparison"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
 <caption>10-Fold Cross-Validation Performance Comparison</caption>
@@ -1080,7 +1083,7 @@ window.Quarto = {
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ROC Curve (Test Set)"</span>,</span>
 <span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="fu">paste</span>(<span class="st">"AUC ="</span>, <span class="fu">round</span>(auc_final, <span class="dv">4</span>)),</span>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"False Positive Rate"</span>,</span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"True Positive Rate"</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"True Positive Rate"</span> </span>
 <span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
 <span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_equal</span>() <span class="sc">+</span></span>
 <span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span>

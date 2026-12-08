@@ -270,7 +270,15 @@ for (var in numeric_predictors) {
 
 Our modeling workflow progressed through five structured stages to balance predictive accuracy, parsimony, and numerical stability:
 
-Sparse Category Consolidation: Repayment statuses 4 through 8 were collapsed into a single 4+ category due to low cell counts, and rare demographic codes (0, 5, 6) were grouped into Other/Unknown.Nonlinear & Skewness Transformations: Quadratic terms for credit limit (limit_100k^2, convex effect) and cumulative late months (months_late^2, concave effect) significantly improved model fit ($\Delta\text{AIC} = -98.17$). All six right-skewed monthly payment amounts were transformed via $\ln(1 + x)$, reducing AIC by an additional 97 points with zero added degrees of freedom.Multicollinearity Reduction: Rather than including six highly collinear monthly utilization ratios, we retained September utilization alongside a borrower-specific linear utilization slope (utilization_slope) capturing the six-month trajectory. Centering all 11 continuous predictors reduced structural Variance Inflation Factors (VIF) by 42% to 84%.AIC-Based Backward Selection: Starting from a full two-way interaction model (excluding sparse categorical-by-categorical cross-products), backward stepwise selection (step()) pruned 76 non-informative interaction terms, reducing estimable parameters from 224 to 92 while lowering AIC from 20,725 to 20,545.Influence & Stability Pruning: Cook's distance diagnostics revealed that four interaction terms involving education_group caused disproportionate prediction sensitivity within the small Other/Unknown education category ($n = 377$). Removing those four interaction terms (Model 26b) reduced maximum Cook's distance by 43.7%, improved prediction stability across all demographic groups, and reduced model complexity by 12 parameters with virtually identical cross-validated accuracy.
+Sparse Category Consolidation: Repayment statuses 4 through 8 were collapsed into a single 4+ category due to low cell counts, and rare demographic codes (0, 5, 6) were grouped into Other/Unknown.
+
+Nonlinear & Skewness Transformations: Quadratic terms for credit limit (limit_100k^2, convex effect) and cumulative late months (months_late^2, concave effect) significantly improved model fit ($\Delta\text{AIC} = -98.17$). All six right-skewed monthly payment amounts were transformed via $\ln(1 + x)$, reducing AIC by an additional 97 points with zero added degrees of freedom.
+
+Multicollinearity Reduction: Rather than including six highly collinear monthly utilization ratios, we retained September utilization alongside a borrower-specific linear utilization slope (utilization_slope) capturing the six-month trajectory. Centering all 11 continuous predictors reduced structural Variance Inflation Factors (VIF) by 42% to 84%.
+
+AIC-Based Backward Selection: Starting from a full two-way interaction model (excluding sparse categorical-by-categorical cross-products), backward stepwise selection (step()) pruned 76 non-informative interaction terms, reducing estimable parameters from 224 to 92 while lowering AIC from 20,725 to 20,545.
+
+Influence & Stability Pruning: Cook's distance diagnostics revealed that four interaction terms involving education_group caused disproportionate prediction sensitivity within the small Other/Unknown education category ($n = 377$). Removing those four interaction terms (Model 26b) reduced maximum Cook's distance by 43.7%, improved prediction stability across all demographic groups, and reduced model complexity by 12 parameters with virtually identical cross-validated accuracy.
 
 ```{r}
 
@@ -338,7 +346,7 @@ AIC(model20b, model22b, model23b, final_model) |>
 ```{r}
 
 #| label: diagnostics
-# Adjusted GVIF check
+# Adjusted Generalized VIF check - want values below 5 
 vif_final <- as.data.frame(vif(final_model))
 vif_final$Adjusted_VIF <- vif_final[, 3]^2
 
@@ -399,7 +407,6 @@ for (i in 1:10) {
   cv_preds[-keep] <- predict(fit_26b, newdata = train_data[-keep, ], type = "response")
 }
 
-# Load saved 10-fold CV results if available, otherwise compute safely
 if (file.exists("cv_results.rds")) {
   cv_results <- readRDS("cv_results.rds") |>
     mutate(
@@ -489,7 +496,7 @@ p_roc <- ggroc(roc_final, legacy.axes = TRUE, color = "steelblue", linewidth = 1
     title = "ROC Curve (Test Set)",
     subtitle = paste("AUC =", round(auc_final, 4)),
     x = "False Positive Rate",
-    y = "True Positive Rate"
+    y = "True Positive Rate" 
   ) +
   coord_equal() +
   theme_minimal()
@@ -548,11 +555,11 @@ threshold_results <- map_dfr(thresholds, function(t) {
   prec <- ifelse(TP + FP > 0, TP / (TP + FP), NA_real_)
   data.frame(
     Threshold = t,
-    Accuracy = (TP + TN) / sum(cm),
-    Sensitivity = sens,
-    Specificity = spec,
-    Precision = prec,
-    F1_Score = 2 * TP / (2 * TP + FP + FN)
+    Accuracy = (TP + TN) / sum(cm), # What % of borrowers did we classify right?
+    Sensitivity = sens, # Out of those who ACTUALLY DID default what % did we get right?
+    Specificity = spec, # Out of those who ACTUALLY DID NOT default, what % did we get right?
+    Precision = prec, # Out of those our model flagged as risky in the model, what % actually defaulted?
+    F1_Score = 2 * TP / (2 * TP + FP + FN) # Where si the sweet spot between Precision + Sensitivity?
   )
 })
 
